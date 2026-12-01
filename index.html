@@ -120,6 +120,20 @@ code, .mono { font-family: var(--mono); font-size: .9em; color: var(--text); }
 .qt { font-size: 30px; line-height: 1.3; color: var(--text); padding-left: 32px; border-left: 4px solid var(--violet); }
 .qrow em { font-style: normal; font-weight: 800; color: var(--blue-t); }
 .qsrc { margin: 18px 0 0; font-size: 22px; color: var(--muted); }
+.slogin .body { gap: 72px; align-items: center; }
+.login-flow { flex: 1; display: flex; flex-direction: column; gap: 18px; }
+.lf-row { display: flex; align-items: center; gap: 24px; }
+.lf-box { flex: 1; padding: 18px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.lf-box.accent { border-color: var(--violet); }
+.lf-box b { display: block; font-size: 28px; margin-bottom: 8px; }
+.lf-box span { font-size: 23px; line-height: 1.4; color: var(--text-2); }
+.lf-arrow { font-size: 48px; color: var(--violet); flex: none; }
+.lf-or { font-size: 26px; color: var(--muted); text-align: center; letter-spacing: .08em; }
+.lf-result { display: flex; align-items: center; gap: 20px; padding: 16px 22px; border: 1px solid var(--violet); border-radius: 14px; background: rgba(109,40,217,.12); }
+.lf-check { font-size: 44px; color: #86efac; flex: none; }
+.lf-result b { font-size: 30px; }
+.login-shots { display: flex; flex-direction: column; gap: 14px; flex: none; }
+.login-shots .shot { width: 340px; }
 .sfrd .frd { flex: 1; display: grid; grid-template-columns: 640px 1fr; gap: 72px; align-items: center; }
 .frd-lbl { margin: 0 0 18px; font-size: 26px; font-weight: 700; color: var(--muted); }
 .doc { padding: 18px 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: baseline; gap: 20px; }
@@ -302,9 +316,9 @@ dialog .close { margin-top: 14px; }
       <div class="lane lane-a" data-step="1">
         <div class="lane-name"><b>Alur A</b><span>Test case sampai WhatsApp</span></div>
         <ol class="nodes">
-          <li><b>Requirement</b><span>Tempel teks atau baca dari beberapa halaman Confluence</span></li>
-          <li><b>Test case</b><span>AI menyusun, kamu memilih, lalu dibuat di Jira dan Confluence</span></li>
-          <li><b>Tiket UQA</b><span>Form terisi, tiket dibuat di Jira setelah kamu klik</span></li>
+          <li><b>Buat Akun NS</b><span>Username, alias, nomor HP. Sampai 5 akun sekaligus</span></li>
+          <li><b>Test case</b><span>Dari FRD ke skenario. Test Jira dan halaman Confluence sekali klik</span></li>
+          <li><b>Tiket UQA</b><span>Form terisi otomatis, tiket dibuat di Jira setelah kamu klik</span></li>
           <li><b>WhatsApp</b><span>Pengingat dan laporan terkirim ke nomor atau grup</span></li>
         </ol>
       </div>
@@ -317,9 +331,53 @@ dialog .close { margin-top: 14px; }
         </ol>
       </div>
     </div>
-    <p class="notes">Alur A berjalan dari requirement sampai pesan WhatsApp. Alur B berdiri sendiri: bandingkan desain dengan defect lalu tulis hasilnya ke tiket. Keduanya memakai data dari Jira yang sama.</p>
+    <p class="notes">Tiga fitur QA Tools bisa dipakai berurutan dari requirement sampai laporan WhatsApp, atau terpisah. Compare Defect berdiri sendiri. Semua fitur membutuhkan login sekali per sesi.</p>
   </section>
 
+  <section class="slide slogin" data-title="Login sekali, semua tercatat atas namamu" aria-label="Slide X">
+    <div class="head"><p class="kicker">Sebelum mulai</p><h2>Login sekali, semua tercatat atas namamu</h2></div>
+    <div class="body">
+      <div class="login-flow">
+        <div class="lf-row" data-step="1">
+          <div class="lf-box accent">
+            <b>Username dan password</b>
+            <span>Pakai username dan password BRIlian ID yang sama dengan Jira dan Confluence</span>
+          </div>
+          <div class="lf-arrow">&#8594;</div>
+          <div class="lf-box">
+            <b>Q-PULSE membuat token sesi 1 hari</b>
+            <span>Dibuat di Jira dan Confluence atas namamu. Password dibuang setelahnya, tidak disimpan</span>
+          </div>
+        </div>
+        <div class="lf-or" data-step="2">atau</div>
+        <div class="lf-row" data-step="2">
+          <div class="lf-box">
+            <b>Personal Access Token</b>
+            <span>Buat sendiri di profil Jira dan Confluence. Bisa dipakai tanpa batas waktu</span>
+          </div>
+          <div class="lf-arrow">&#8594;</div>
+          <div class="lf-box accent">
+            <b>Sesi aktif 8 jam</b>
+            <span>Token disimpan di memori server, bukan di browser atau file. Dicabut saat logout</span>
+          </div>
+        </div>
+        <div class="lf-result" data-step="3">
+          <span class="lf-check">&#10003;</span>
+          <b>Tiket, Test, komentar, dan halaman Confluence tercatat atas namamu</b>
+        </div>
+      </div>
+      <div class="login-shots">
+        <figure class="shot" data-step="1">
+          <img src="assets/login-pass.png" width="340" height="348" alt="Form login Q-PULSE tab username dan password">
+          <span class="sample">Data contoh</span>
+        </figure>
+        <figure class="shot" data-step="2">
+          <img src="assets/login-token.png" width="340" height="371" alt="Form login Q-PULSE tab Token">
+        </figure>
+      </div>
+    </div>
+    <p class="notes">Q-PULSE tidak menyimpan password. Mode username/password hanya dipakai untuk membuat token sesi berumur 1 hari, lalu dibuang. Token sesi dicabut saat logout. Kalau login gagal karena CAPTCHA, berarti terlalu sering gagal di Jira, login sekali lewat browser dulu.</p>
+  </section>
   <section class="slide sfrd" data-title="Semua dimulai dari FRD" aria-label="Slide 5">
     <div class="head"><p class="kicker">Alur A: dari FRD</p><h2>Cukup tempel link FRD, sisanya ikut tersusun</h2></div>
     <div class="frd">
@@ -544,7 +602,7 @@ dialog .close { margin-top: 14px; }
       <h3 style="margin-top:44px">Untuk menjalankannya</h3>
       <ul class="facts">
         <li data-step="1"><span>Node.js dan dependensi proyek.</span></li>
-        <li data-step="1"><span>Token Jira dan Confluence di <code>.env</code>, plus token Figma untuk Compare Defect.</span></li>
+        <li data-step="1"><span>Login dengan username/password BRIlian ID atau Personal Access Token. Token Figma di <code>.env</code> untuk Compare Defect.</span></li>
         <li data-step="1"><span>API key untuk analisis AI, dan satu nomor WhatsApp untuk bot (scan QR sekali).</span></li>
       </ul>
     </div>
@@ -555,7 +613,7 @@ dialog .close { margin-top: 14px; }
         <li data-step="2">Tentukan grup WhatsApp tujuan pengingat dan laporan.</li>
         <li data-step="2">Minta seat Figma Dev kalau Compare Defect sering dipakai.</li>
       </ol>
-      <p class="end" data-step="3">Sebelum aplikasi dipindah ke server, tanyakan ke tim keamanan. Aplikasi ini memakai token dan terhubung ke sistem BRI.</p>
+      <p class="end" data-step="3">Sebelum aplikasi dipindah ke server, tanyakan ke tim keamanan. Aplikasi ini memakai token per pengguna dan terhubung ke sistem BRI.</p>
     </div>
     <p class="notes">Sekarang aplikasi berjalan di komputer lokal. Untuk online, perlu izin tim keamanan dan login per pengguna, karena aplikasi memakai token dan menyentuh sistem BRI.</p>
   </section>
