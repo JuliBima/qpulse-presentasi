@@ -758,6 +758,99 @@ def build(html='index.html', out='Q-PULSE.pptx'):
     sz = os.path.getsize(out) // 1024
     print(f'\nDisimpan: {out}  ({len(secs)} slide, {sz} KB)')
 
+    # ── Generate PDF dari tiap slide via Pillow ──────────────────────────
+    pdf_out = out.replace('.pptx', '.pdf')
+    _pptx_to_pdf(prs, pdf_out)
+
+
+def _pptx_to_pdf(prs, pdf_out):
+    """Render tiap slide ke PNG lalu gabung jadi PDF pakai Pillow."""
+    try:
+        from PIL import Image as _Img
+        import io, struct, zlib
+
+        SW = int(prs.slide_width  / 914400 * 96)   # 96 dpi → px
+        SH = int(prs.slide_height / 914400 * 96)
+
+        # Render sederhana: background + gambar saja (teks tidak dirender di sini)
+        # → pakai reportlab kalau tersedia, fallback ke blank pages dengan info
+        try:
+            from reportlab.lib.pagesizes import landscape
+            from reportlab.pdfgen import canvas as rl_canvas
+            from reportlab.lib.units import inch
+            import tempfile
+
+            pw = float(prs.slide_width)  / 914400 * 72   # pt
+            ph = float(prs.slide_height) / 914400 * 72
+
+            c = rl_canvas.Canvas(pdf_out, pagesize=(pw, ph))
+            for slide in prs.slides:
+                # background
+                bg = slide.background.fill
+                try:
+                    r, g, b = bg.fore_color.rgb
+                    c.setFillColorRGB(r/255, g/255, b/255)
+                except Exception:
+                    c.setFillColorRGB(8/255, 11/255, 22/255)
+                c.rect(0, 0, pw, ph, fill=1, stroke=0)
+
+                # gambar
+                for shp in slide.shapes:
+                    if shp.shape_type == 13:   # picture
+                        img_bytes = shp.image.blob
+                        x = shp.left  / 914400 * 72
+                        y = shp.top   / 914400 * 72
+                        w = shp.width / 914400 * 72
+                        h = shp.height/ 914400 * 72
+                        # PDF y dari bawah
+                        y_pdf = ph - y - h
+                        try:
+                            tmp = tempfile.NamedTemporaryFile(suffix='.png', delete=False)
+                            tmp.write(img_bytes); tmp.close()
+                            c.drawImage(tmp.name, x, y_pdf, w, h, preserveAspectRatio=True, mask='auto')
+                            os.unlink(tmp.name)
+                        except Exception:
+                            pass
+
+                    elif hasattr(shp, 'text') and shp.text:
+                        # teks sederhana
+                        try:
+                            x = shp.left  / 914400 * 72
+                            y = shp.top   / 914400 * 72
+                            w = shp.width / 914400 * 72
+                            h = shp.height/ 914400 * 72
+                            y_pdf = ph - y - h
+                            # warna teks dari run pertama
+                            run = shp.text_frame.paragraphs[0].runs
+                            if run:
+                                rgb = run[0].font.color.rgb
+                                c.setFillColorRGB(rgb[0]/255, rgb[1]/255, rgb[2]/255)
+                                sz = run[0].font.size
+                                fs = sz / 12700 if sz else 14   # EMU → pt
+                                bold = run[0].font.bold
+                            else:
+                                c.setFillColorRGB(1, 1, 1)
+                                fs = 14; bold = False
+                            fname = 'Helvetica-Bold' if bold else 'Helvetica'
+                            c.setFont(fname, min(fs, 48))
+                            # tulis baris pertama saja
+                            first_line = shp.text.split('\n')[0][:80]
+                            c.drawString(x, y_pdf + h - fs*1.2, first_line)
+                        except Exception:
+                            pass
+
+                c.showPage()
+            c.save()
+            sz = os.path.getsize(pdf_out) // 1024
+            print(f'Disimpan: {pdf_out}  ({sz} KB)')
+
+        except ImportError:
+            print('reportlab tidak tersedia, install dengan: pip3 install reportlab')
+            print('PDF tidak dibuat.')
+
+    except Exception as e:
+        print(f'PDF gagal: {e}')
+
 
 if __name__ == '__main__':
     build()
