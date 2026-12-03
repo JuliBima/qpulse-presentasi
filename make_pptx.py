@@ -89,70 +89,53 @@ def strip(s):
     return re.sub(r'<[^>]+>', '', s).strip()
 
 # ── Header standar ─────────────────────────────────────────────────────────
-def h2_params(text, max_w_inches=12.0):
-    """
-    Pilih ukuran font dan tinggi textbox h2 agar tidak numpuk.
-    Estimasi: chars_per_line = max_w * 72 / (size * 0.58)
-    """
-    import math
-    n = len(text)
-    for size in [38, 34, 30, 26]:
-        cpl   = max_w_inches * 72 / (size * 0.58)
-        lines = math.ceil(n / cpl)
-        h     = Inches(size / 72 * 1.4 * lines + 0.1)
-        if lines <= 2:
-            return size, h
-    return 26, Inches(1.1)
-
-def header(sl, kicker, h2, kcolor=VIOLET_T, h2size=None):
+def header(sl, kicker, h2, kcolor=VIOLET_T, h2size=38):
     if kicker:
         tx(sl, kicker, PAD, PAD, W-2*PAD, Inches(0.4), size=19, color=kcolor)
-    # auto-scale h2 jika h2size tidak di-override
-    size, h = (h2size, Inches(0.95)) if h2size else h2_params(h2, (W-2*PAD)/914400)
-    tx(sl, h2, PAD, Inches(0.72), W-2*PAD, h, size=size, bold=True)
+    tx(sl, h2, PAD, Inches(0.72), W-2*PAD, Inches(0.95), size=h2size, bold=True)
 
 # ── Layout helpers ─────────────────────────────────────────────────────────
-BODY_Y   = Inches(1.72)   # Y mulai konten — naik otomatis jika h2 panjang
-
-def body_y(h2):
-    """Hitung Y mulai konten berdasarkan panjang h2."""
-    _, h = h2_params(h2, (W-2*PAD)/914400)
-    return Inches(0.72) + h + Inches(0.08)
+BODY_Y   = Inches(1.72)   # Y mulai konten
 BODY_H   = H - BODY_Y - Inches(0.1)
 
 def layout_text_img(sl, d, base, kcolor=VIOLET_T, fcolor=VIOLET_T, img_idx=0):
     """Teks bullet kiri, screenshot kanan."""
-    header(sl, d['kicker'], d['h2'], kcolor)
-    BY = body_y(d['h2']); BH = H - BY - Inches(0.1)
+    header(sl, d['kicker'], d['h2'], kcolor, 36)
     IMG_W = Inches(7.0)
     TXT_W = W - 3*PAD - IMG_W
-    ry = BY
+    # teks
+    ry = BODY_Y
     for a, b in d['facts'][:4]:
         tx(sl, a, PAD, ry, TXT_W, Inches(0.4), size=18, bold=True, color=fcolor)
         ry += Inches(0.4)
         tx(sl, b, PAD, ry, TXT_W, Inches(0.52), size=15, color=TEXT_2)
         ry += Inches(0.6)
+    # gambar
     if len(d['imgs']) > img_idx:
         path = os.path.join(base, d['imgs'][img_idx])
         with PILImage.open(path) as im: iw, ih = im.size
-        ih_px = int(IMG_W * ih / iw)
-        gy = BY + max(0, (BH - ih_px) // 2)
-        sl.shapes.add_picture(path, W - IMG_W - PAD, gy, IMG_W, ih_px)
+        # pastikan gambar muat secara vertikal
+        max_h = BODY_H
+        scale = min(IMG_W / iw, max_h / ih)
+        fw = int(iw * scale); fh = int(ih * scale)
+        gy = BODY_Y + (max_h - fh) // 2
+        sl.shapes.add_picture(path, W - fw - PAD, gy, fw, fh)
 
 def layout_img_text(sl, d, base, kcolor=VIOLET_T, fcolor=VIOLET_T, img_idx=0):
     """Screenshot kiri, teks bullet kanan."""
-    header(sl, d['kicker'], d['h2'], kcolor)
-    BY = body_y(d['h2']); BH = H - BY - Inches(0.1)
+    header(sl, d['kicker'], d['h2'], kcolor, 36)
     IMG_W = Inches(7.0)
     TXT_X = PAD + IMG_W + PAD
     TXT_W = W - TXT_X - PAD
     if len(d['imgs']) > img_idx:
         path = os.path.join(base, d['imgs'][img_idx])
         with PILImage.open(path) as im: iw, ih = im.size
-        ih_px = int(IMG_W * ih / iw)
-        gy = BY + max(0, (BH - ih_px) // 2)
-        sl.shapes.add_picture(path, PAD, gy, IMG_W, ih_px)
-    ry = BY
+        max_h = BODY_H
+        scale = min(IMG_W / iw, max_h / ih)
+        fw = int(iw * scale); fh = int(ih * scale)
+        gy = BODY_Y + (max_h - fh) // 2
+        sl.shapes.add_picture(path, PAD, gy, fw, fh)
+    ry = BODY_Y
     for a, b in d['facts'][:4]:
         tx(sl, a, TXT_X, ry, TXT_W, Inches(0.4), size=18, bold=True, color=fcolor)
         ry += Inches(0.4)
@@ -239,18 +222,19 @@ def r_s2(sl, d, base):
     ]
     for n, (a, b) in zip(nums, items[:4]):
         tx(sl, n, rx, ry, Inches(0.7), Inches(0.6), size=34, bold=True, color=VIOLET_T)
-        tx(sl, a, rx+Inches(0.85), ry+Inches(0.05), Inches(7.5), Inches(0.4), size=23, bold=True)
+        tx(sl, a, rx+Inches(0.85), ry+Inches(0.05), Inches(7.0), Inches(0.4), size=23, bold=True)
         ry += Inches(0.45)
-        tx(sl, b, rx+Inches(0.85), ry, Inches(7.5), Inches(0.4), size=17, color=TEXT_2)
+        tx(sl, b, rx+Inches(0.85), ry, Inches(7.0), Inches(0.4), size=17, color=TEXT_2)
         ry += Inches(0.5)
-        box(sl, rx, ry, Inches(8.1), Pt(1), fill=BORDER)
+        box(sl, rx, ry, Inches(7.9), Pt(1), fill=BORDER)
         ry += Inches(0.1)
-
 
 # 03 — QCDSM
 def r_sq(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'])
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.2), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.65), W-2*PAD, Inches(0.95), size=36, bold=True)
     rows = [
         ('Q','Quality',  'Test case ditulis manual',
          '100% requirement didukung test case dari AI, dibaca langsung dari FRD'),
@@ -330,7 +314,9 @@ def r_s3(sl, d, base):
 # 05 — Login
 def r_slogin(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'])
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.2), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.65), W-2*PAD, Inches(0.95), size=36, bold=True)
 
     pairs = [
         ('Username dan password',
@@ -373,7 +359,9 @@ def r_slogin(sl, d, base):
 # 06 — FRD
 def r_sfrd(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'])
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.2), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.65), W-2*PAD, Inches(0.95), size=36, bold=True)
 
     docs = [('FRD','Dokumen utama', VIOLET), ('TRD','Opsional', BORDER), ('API doc, flow','Opsional, sampai 5 dokumen', BORDER)]
     ry = Inches(1.85)
@@ -423,34 +411,37 @@ def r_s5(sl, d, base):
 # 09 — Jira + Confluence sekali klik (sauto: facts kiri, 2 screenshot kanan vertikal)
 def r_sauto(sl, d, base):
     add_bg(sl)
-    BY = body_y(d['h2'])
-    header(sl, d['kicker'], d['h2'])
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.2), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.65), W-2*PAD, Inches(0.95), size=36, bold=True)
     TXT_W = Inches(5.4)
-    ry = BY
+    ry = BODY_Y
     for a, b in d['facts'][:4]:
         tx(sl, a, PAD, ry, TXT_W, Inches(0.4), size=18, bold=True, color=VIOLET_T)
         ry += Inches(0.4)
         tx(sl, b, PAD, ry, TXT_W, Inches(0.52), size=15, color=TEXT_2)
         ry += Inches(0.6)
-    # 2 screenshot bertumpuk di kanan
+    # 2 screenshot bertumpuk di kanan — masing-masing maks BODY_H/2
     IMG_W = Inches(6.8)
     ix = W - IMG_W - PAD
-    iy = BY
+    iy = BODY_Y
+    max_each = (BODY_H - Inches(0.18)) // 2
     for img in d['imgs'][:2]:
         path = os.path.join(base, img)
         if os.path.exists(path):
             with PILImage.open(path) as im: iw, ih = im.size
-            iw_px = IMG_W
-            ih_px = int(IMG_W * ih / iw)
-            sl.shapes.add_picture(path, ix, iy, iw_px, ih_px)
-            iy += ih_px + Inches(0.18)
+            scale = min(IMG_W / iw, max_each / ih)
+            fw = int(iw * scale); fh = int(ih * scale)
+            sl.shapes.add_picture(path, ix, iy, fw, fh)
+            iy += fh + Inches(0.18)
 
 
 # 10 — Rapi di Jira (sstr: tree kiri + checklist kanan)
 def r_sstr(sl, d, base):
     add_bg(sl)
-    BY = body_y(d['h2'])
-    header(sl, d['kicker'], d['h2'])
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.2), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.65), W-2*PAD, Inches(0.95), size=36, bold=True)
     TREE_W = Inches(5.9)
     nodes = [
         ('Epic',      'Pembayaran Tagihan Listrik',          'DEMO-100', VIOLET_T, 0),
@@ -461,7 +452,7 @@ def r_sstr(sl, d, base):
         ('Folder',    '/Pembayaran Tagihan Listrik',         '',         BLUE_T,   0),
         ('Confluence','No. Test Case: TC001  DEMO-102',      '',         BLUE_T,   0),
     ]
-    ry = BY
+    ry = BODY_Y
     for typ, name, code, lc, indent in nodes:
         x  = PAD + indent * Inches(0.55)
         bw = TREE_W - indent * Inches(0.55)
@@ -486,7 +477,7 @@ def r_sstr(sl, d, base):
     ]
     cx = PAD + TREE_W + Inches(0.5)
     cw = W - cx - PAD
-    cy = BY
+    cy = BODY_Y
     for n, (a, b) in enumerate(checks, 1):
         CNUM = Inches(0.46)
         box(sl, cx, cy+Inches(0.05), CNUM, CNUM, fill=PANEL)
@@ -500,10 +491,11 @@ def r_sstr(sl, d, base):
 # 11 — Tiket UQA (s6: facts kiri, 2 screenshot berdampingan kanan)
 def r_s6(sl, d, base):
     add_bg(sl)
-    BY = body_y(d['h2'])
-    header(sl, d['kicker'], d['h2'])
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.2), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.65), W-2*PAD, Inches(0.95), size=36, bold=True)
     TXT_W = Inches(4.4)
-    ry = BY
+    ry = BODY_Y
     for a, b in d['facts'][:3]:
         tx(sl, a, PAD, ry, TXT_W, Inches(0.4), size=18, bold=True, color=VIOLET_T)
         ry += Inches(0.4)
@@ -515,33 +507,57 @@ def r_s6(sl, d, base):
         path = os.path.join(base, img)
         if os.path.exists(path):
             with PILImage.open(path) as im: iw, ih = im.size
-            ih_px = int(IMG_W * ih / iw)
+            scale = min(IMG_W / iw, BODY_H / ih)
+            fw = int(iw * scale); fh = int(ih * scale)
             x = Inches(5.2) + i*(IMG_W + Inches(0.25))
-            y = BY + (H - BY - Inches(0.1) - ih_px)//2
-            sl.shapes.add_picture(path, x, y, IMG_W, ih_px)
+            y = BODY_Y + (BODY_H - fh)//2
+            sl.shapes.add_picture(path, x, y, fw, fh)
 
 
-# 12 — Pengingat WA (s7: screenshot kiri, facts kanan)
+# 12 — Pengingat WA (s7: screenshot kiri portrait, facts kanan)
 def r_s7(sl, d, base):
     add_bg(sl)
-    layout_img_text(sl, d, base)
+    header(sl, d['kicker'], d['h2'])
+    # wa-chat portrait: batasi tinggi ke BODY_H
+    if d['imgs']:
+        path = os.path.join(base, d['imgs'][0])
+        if os.path.exists(path):
+            with PILImage.open(path) as im: iw, ih = im.size
+            max_w = Inches(3.5)
+            scale = min(max_w / iw, BODY_H / ih)
+            fw = int(iw * scale); fh = int(ih * scale)
+            gy = BODY_Y + (BODY_H - fh) // 2
+            sl.shapes.add_picture(path, PAD, gy, fw, fh)
+            TXT_X = PAD + fw + Inches(0.3)
+        else:
+            TXT_X = Inches(4.5)
+    else:
+        TXT_X = Inches(4.5)
+    TXT_W = W - TXT_X - PAD
+    ry = BODY_Y
+    for a, b in d['facts'][:4]:
+        tx(sl, a, TXT_X, ry, TXT_W, Inches(0.4), size=18, bold=True, color=VIOLET_T)
+        ry += Inches(0.4)
+        tx(sl, b, TXT_X, ry, TXT_W, Inches(0.52), size=15, color=TEXT_2)
+        ry += Inches(0.6)
 
 
 # 13 — Laporan UQA (s8: 2 screenshot atas, 3 kolom bawah)
 def r_s8(sl, d, base):
     add_bg(sl)
-    BY = body_y(d['h2'])
-    header(sl, d['kicker'], d['h2'])
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.2), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.65), W-2*PAD, Inches(0.95), size=36, bold=True)
     IMG_W = (W - 3*PAD) // 2
-    img_bottom = BY
+    img_bottom = BODY_Y
     for i, img in enumerate(d['imgs'][:2]):
         path = os.path.join(base, img)
         if os.path.exists(path):
             with PILImage.open(path) as im: iw, ih = im.size
             ih_px = int(IMG_W * ih / iw)
             x = PAD + i*(IMG_W + PAD)
-            sl.shapes.add_picture(path, x, BY, IMG_W, ih_px)
-            img_bottom = max(img_bottom, BY + ih_px)
+            sl.shapes.add_picture(path, x, BODY_Y, IMG_W, ih_px)
+            img_bottom = max(img_bottom, BODY_Y + ih_px)
     # 3 kolom teks
     cols = [
         ('Filter', 'Start/Finish Date QA, atau tanggal tiket dibuat, opsi selain yang sudah Done.'),
@@ -559,8 +575,7 @@ def r_s8(sl, d, base):
 # 14 — Desain dan defect (s9: 2 screenshot + caption, Alur B)
 def r_s9(sl, d, base):
     add_bg(sl)
-    BY = body_y(d['h2'])
-    header(sl, d['kicker'], d['h2'], kcolor=BLUE_T)
+    header(sl, d['kicker'], d['h2'], kcolor=BLUE_T, h2size=36)
     IMG_W = (W - 3*PAD) // 2
     captions = [
         ('Desain', 'Link frame Figma atau section. Kalau kuota API habis, gambar bisa diunggah.'),
@@ -572,9 +587,9 @@ def r_s9(sl, d, base):
             with PILImage.open(path) as im: iw, ih = im.size
             ih_px = int(IMG_W * ih / iw)
             x = PAD + i*(IMG_W + PAD)
-            sl.shapes.add_picture(path, x, BY, IMG_W, ih_px)
+            sl.shapes.add_picture(path, x, BODY_Y, IMG_W, ih_px)
             cap_a, cap_b = captions[i]
-            cy = BY + ih_px + Inches(0.18)
+            cy = BODY_Y + ih_px + Inches(0.18)
             tx(sl, cap_a, x, cy,              IMG_W, Inches(0.35), size=16, bold=True)
             tx(sl, cap_b, x, cy+Inches(0.37), IMG_W, Inches(0.4),  size=14, color=TEXT_2)
 
@@ -588,17 +603,16 @@ def r_s10(sl, d, base):
 # 16 — Hasil analisis (s11: screenshot penuh lebar atas, 3 kolom bawah)
 def r_s11(sl, d, base):
     add_bg(sl)
-    BY = body_y(d['h2'])
-    header(sl, d['kicker'], d['h2'], kcolor=BLUE_T)
-    img_bottom = BY
+    header(sl, d['kicker'], d['h2'], kcolor=BLUE_T, h2size=36)
+    img_bottom = BODY_Y
     if d['imgs']:
         path = os.path.join(base, d['imgs'][0])
         if os.path.exists(path):
             with PILImage.open(path) as im: iw, ih = im.size
             IMG_W = W - 2*PAD
             ih_px = int(IMG_W * ih / iw)
-            sl.shapes.add_picture(path, PAD, BY, IMG_W, ih_px)
-            img_bottom = BY + ih_px
+            sl.shapes.add_picture(path, PAD, BODY_Y, IMG_W, ih_px)
+            img_bottom = BODY_Y + ih_px
     cols = [
         ('Penilaian',      'Defect valid, sesuai desain, atau perlu dicek manual, disertai kesesuaian tiket.'),
         ('Tiap perbedaan', 'Punya area, isi desain, isi aktual, dan tingkat. Arahkan kursor untuk menyorot.'),
@@ -621,16 +635,17 @@ def r_s12(sl, d, base):
 # 18 — Yang sengaja tidak berjalan sendiri (s13)
 def r_s13(sl, d, base):
     add_bg(sl)
-    BY = body_y(d['h2'])
-    header(sl, d['kicker'], d['h2'])
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.2), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.65), W-2*PAD, Inches(0.95), size=36, bold=True)
     # screenshot dialog
     if d['imgs']:
-        h_img = pic(sl, os.path.join(base, d['imgs'][0]), PAD, BY, Inches(3.6))
+        h_img = pic(sl, os.path.join(base, d['imgs'][0]), PAD, BODY_Y, Inches(3.6))
         tx(sl, 'Contoh dialog konfirmasi sebelum laporan terkirim.',
-           PAD, BY + h_img + Inches(0.14), Inches(3.6), Inches(0.4),
+           PAD, BODY_Y + h_img + Inches(0.14), Inches(3.6), Inches(0.4),
            size=14, italic=True, color=MUTED)
     rx = Inches(4.55); rw = W - rx - PAD
-    ry = BY
+    ry = BODY_Y
     tx(sl, 'Selalu menunggu persetujuan kamu', rx, ry, rw, Inches(0.4), size=19, bold=True)
     ry += Inches(0.46)
     for it in [
@@ -659,18 +674,27 @@ def r_s14(sl, d, base):
     box(sl, 0, 0, Inches(5.75), H, fill=PANEL)
     tx(sl, 'Q-PULSE · QMDxKiro', PAD, Inches(1.5), Inches(5.0), Inches(0.35), size=19, color=MUTED)
     tx(sl, d['h2'], PAD, Inches(1.95), Inches(5.2), Inches(1.65), size=30, bold=True)
-    li_all = [strip(x) for x in re.findall(r'<li>(.*?)</li>', d['raw'], re.DOTALL) if strip(x)]
+    # parse dua list terpisah dari HTML
+    # list kiri: <li> di dalam <ul class="facts"> setelah 'Untuk menjalankannya'
+    # list kanan: <li> di dalam <ol>
+    facts_li = re.findall(r'class="facts"[^>]*>.*?<li>(.*?)</li>', d['raw'], re.DOTALL)
+    ol_li    = re.findall(r'<ol>(.*?)</ol>', d['raw'], re.DOTALL)
+    kiri  = [strip(x) for x in re.findall(r'<li>(.*?)</li>', facts_li[0] if facts_li else d['raw'], re.DOTALL) if strip(x)][:3]
+    kanan = [strip(x) for x in re.findall(r'<li>(.*?)</li>', ol_li[0] if ol_li else '', re.DOTALL) if strip(x)][:3]
+    if not kiri:
+        # fallback: ambil semua li, bagi dua
+        all_li = [strip(x) for x in re.findall(r'<li>(.*?)</li>', d['raw'], re.DOTALL) if strip(x)]
+        kiri = all_li[:3]; kanan = all_li[3:6] or kiri
     tx(sl, 'Untuk menjalankannya', PAD, Inches(3.75), Inches(5.0), Inches(0.35), size=18, bold=True)
     ry2 = Inches(4.2)
-    for it in li_all[:3]:
+    for it in kiri:
         box(sl, PAD, ry2+Inches(0.17), Inches(0.03), Inches(0.28), fill=VIOLET_T)
         tx(sl, it, PAD+Inches(0.2), ry2, Inches(5.0), Inches(0.5), size=16, color=TEXT_2)
         ry2 += Inches(0.56)
-    # sisi kanan
     rx = Inches(6.2); rw = Inches(6.8)
     tx(sl, 'Usulan berikutnya', rx, Inches(1.4), rw, Inches(0.38), size=21, bold=True, color=VIOLET_T)
     rys = Inches(1.9)
-    for s in li_all[:3]:
+    for s in kanan:
         tx(sl, s, rx, rys, rw, Inches(0.52), size=17, color=TEXT)
         rys += Inches(0.68)
     end = d['end'] or 'Sebelum aplikasi dipindah ke server, tanyakan ke tim keamanan.'
@@ -722,9 +746,8 @@ def build(html='index.html', out='Q-PULSE.pptx'):
             add_bg(sl)
             header(sl, d['kicker'], d['h2'])
             if d['imgs']:
-                BY = body_y(d['h2'])
                 pic_fit(sl, os.path.join(base, d['imgs'][0]),
-                        PAD, BY, W-2*PAD, H-BY-Inches(0.1))
+                        PAD, BODY_Y, W-2*PAD, BODY_H)
 
         tx(sl, f'{i+1} / {len(secs)}',
            W-Inches(1.5), H-Inches(0.4), Inches(1.4), Inches(0.35),
