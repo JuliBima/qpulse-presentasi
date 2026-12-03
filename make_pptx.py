@@ -583,6 +583,24 @@ def build_simple(html='index.html', out='Q-PULSE.pptx'):
     prs.save(out)
     sz = os.path.getsize(out) // 1024
     print(f'\nDisimpan: {out}  ({len(secs)} slide, {sz} KB)')
+    
+    # Generate PDF
+    pdf_out = out.replace('.pptx', '.pdf')
+    try:
+        import subprocess
+        # Coba gunakan soffice (LibreOffice) untuk convert PPTX ke PDF
+        result = subprocess.run(
+            ['soffice', '--headless', '--convert-to', 'pdf', '--outdir', base, out],
+            capture_output=True, timeout=60
+        )
+        if result.returncode == 0 and os.path.exists(pdf_out):
+            pdf_sz = os.path.getsize(pdf_out) // 1024
+            print(f'Disimpan: {pdf_out}  ({pdf_sz} KB)')
+        else:
+            print(f'PDF tidak dibuat via LibreOffice. Gunakan Keynote atau PowerPoint untuk export manual.')
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        print(f'LibreOffice tidak tersedia. PDF tidak dibuat otomatis.')
+        print(f'Buka {out} di Keynote/PowerPoint dan export ke PDF secara manual.')
 
 
 if __name__ == '__main__':
