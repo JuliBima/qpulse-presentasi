@@ -263,7 +263,10 @@ def r_sq(sl, d, base):
 # 04 — Dua alur (lane-a + lane-b)
 def r_s3(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2size=38)
+    # kicker dan h2 ditaruh lebih rapat agar tidak bertabrakan
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.18), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.60), W-2*PAD, Inches(0.80), size=36, bold=True)
 
     fallback = [
         {'ab':'a','name':'Alur A','sub':'Test case sampai WhatsApp','items':[
@@ -281,8 +284,9 @@ def r_s3(sl, d, base):
     lanes = d['lanes'] if len(d['lanes']) >= 2 else fallback
 
     colors = {'a': VIOLET_T, 'b': BLUE_T}
-    LANE_Y   = [Inches(1.85), Inches(4.55)]
-    NODE_H   = Inches(1.2)
+    # turunkan LANE_Y[0] sedikit agar ada ruang di bawah header
+    LANE_Y   = [Inches(1.52), Inches(4.15)]
+    NODE_H   = Inches(1.15)
     NAME_W   = Inches(2.2)
     NODE_W   = Inches(2.35)
     NODE_GAP = Inches(2.52)
@@ -293,21 +297,21 @@ def r_s3(sl, d, base):
         ry  = LANE_Y[li]
 
         # Nama + sub-label
-        tx(sl, lane['name'], PAD, ry,              NAME_W, Inches(0.46), size=26, bold=True, color=lc)
-        tx(sl, lane['sub'],  PAD, ry+Inches(0.5),  NAME_W, Inches(0.38), size=14, color=TEXT_2)
+        tx(sl, lane['name'], PAD, ry,              NAME_W, Inches(0.42), size=24, bold=True, color=lc)
+        tx(sl, lane['sub'],  PAD, ry+Inches(0.46), NAME_W, Inches(0.36), size=13, color=TEXT_2)
 
         # Node-node
         items = lane['items']
         for j, (ia, ib) in enumerate(items[:4]):
             nx = NODE_X0 + j * NODE_GAP
             box(sl, nx, ry, NODE_W, NODE_H, fill=SURFACE, line=lc)
-            tx(sl, ia, nx+Inches(0.12), ry+Inches(0.1),
-               NODE_W-Inches(0.22), Inches(0.4), size=16, bold=True, color=lc)
-            tx(sl, ib, nx+Inches(0.12), ry+Inches(0.55),
-               NODE_W-Inches(0.22), Inches(0.6), size=12, color=TEXT_2)
+            tx(sl, ia, nx+Inches(0.12), ry+Inches(0.08),
+               NODE_W-Inches(0.22), Inches(0.38), size=15, bold=True, color=lc)
+            tx(sl, ib, nx+Inches(0.12), ry+Inches(0.50),
+               NODE_W-Inches(0.22), Inches(0.58), size=12, color=TEXT_2)
             # panah antar node
             if j < len(items)-1:
-                tx(sl, '→', nx+NODE_W, ry+Inches(0.42), Inches(0.17), Inches(0.4),
+                tx(sl, '→', nx+NODE_W, ry+Inches(0.38), Inches(0.17), Inches(0.4),
                    size=16, color=lc, align=PP_ALIGN.CENTER)
 
 
@@ -675,16 +679,26 @@ def r_s14(sl, d, base):
     tx(sl, 'Q-PULSE · QMDxKiro', PAD, Inches(1.5), Inches(5.0), Inches(0.35), size=19, color=MUTED)
     tx(sl, d['h2'], PAD, Inches(1.95), Inches(5.2), Inches(1.65), size=30, bold=True)
     # parse dua list terpisah dari HTML
-    # list kiri: <li> di dalam <ul class="facts"> setelah 'Untuk menjalankannya'
-    # list kanan: <li> di dalam <ol>
-    facts_li = re.findall(r'class="facts"[^>]*>.*?<li>(.*?)</li>', d['raw'], re.DOTALL)
-    ol_li    = re.findall(r'<ol>(.*?)</ol>', d['raw'], re.DOTALL)
-    kiri  = [strip(x) for x in re.findall(r'<li>(.*?)</li>', facts_li[0] if facts_li else d['raw'], re.DOTALL) if strip(x)][:3]
-    kanan = [strip(x) for x in re.findall(r'<li>(.*?)</li>', ol_li[0] if ol_li else '', re.DOTALL) if strip(x)][:3]
+    # list kiri: <ul class="facts"> — item untuk "Untuk menjalankannya"
+    # list kanan: <ol> — item numbered untuk "Usulan berikutnya"
+    facts_block_m = re.search(r'<ul class="facts">(.*?)</ul>', d['raw'], re.DOTALL)
+    ol_block_m    = re.search(r'<ol>(.*?)</ol>', d['raw'], re.DOTALL)
+
+    kiri  = [strip(x) for x in re.findall(r'<li[^>]*>(.*?)</li>', facts_block_m.group(1) if facts_block_m else '', re.DOTALL) if strip(x)][:3]
+    kanan = [strip(x) for x in re.findall(r'<li[^>]*>(.*?)</li>', ol_block_m.group(1) if ol_block_m else '', re.DOTALL) if strip(x)][:4]
+
     if not kiri:
-        # fallback: ambil semua li, bagi dua
-        all_li = [strip(x) for x in re.findall(r'<li>(.*?)</li>', d['raw'], re.DOTALL) if strip(x)]
-        kiri = all_li[:3]; kanan = all_li[3:6] or kiri
+        kiri = [
+            'Node.js dan dependensi proyek.',
+            'Login dengan username/password BRIlian ID atau Personal Access Token.',
+            'API key untuk analisis AI, dan satu nomor WhatsApp untuk bot.',
+        ]
+    if not kanan:
+        kanan = [
+            'Coba satu fitur nyata dari requirement sampai pengingat WhatsApp.',
+            'Tentukan grup WhatsApp tujuan pengingat dan laporan.',
+            'Minta seat Figma Dev kalau Compare Defect sering dipakai.',
+        ]
     tx(sl, 'Untuk menjalankannya', PAD, Inches(3.75), Inches(5.0), Inches(0.35), size=18, bold=True)
     ry2 = Inches(4.2)
     for it in kiri:
@@ -694,11 +708,13 @@ def r_s14(sl, d, base):
     rx = Inches(6.2); rw = Inches(6.8)
     tx(sl, 'Usulan berikutnya', rx, Inches(1.4), rw, Inches(0.38), size=21, bold=True, color=VIOLET_T)
     rys = Inches(1.9)
-    for s in kanan:
-        tx(sl, s, rx, rys, rw, Inches(0.52), size=17, color=TEXT)
-        rys += Inches(0.68)
-    end = d['end'] or 'Sebelum aplikasi dipindah ke server, tanyakan ke tim keamanan.'
-    tx(sl, end, rx, Inches(4.5), rw, Inches(0.75), size=16, color=TEXT_2)
+    for n, s in enumerate(kanan, 1):
+        # Numbered bullet
+        tx(sl, str(n)+'.', rx, rys, Inches(0.5), Inches(0.48), size=17, color=TEXT, bold=True)
+        tx(sl, s, rx+Inches(0.5), rys, rw-Inches(0.5), Inches(0.48), size=17, color=TEXT)
+        rys += Inches(0.60)
+    end = d['end'] or 'Sebelum aplikasi dipindah ke server, tanyakan ke tim keamanan. Aplikasi ini memakai token per pengguna dan terhubung ke sistem BRI.'
+    tx(sl, end, rx, Inches(4.3), rw, Inches(0.9), size=16, color=TEXT_2)
 
 
 # ── Dispatcher ────────────────────────────────────────────────────────────
