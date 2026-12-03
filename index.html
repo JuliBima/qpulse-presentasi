@@ -246,10 +246,10 @@ dialog .close { margin-top: 14px; }
 .hint { display: none; position: fixed; left: 12px; right: 12px; top: 10px; z-index: 11; padding: 10px 14px; border-radius: 10px; background: var(--panel); color: #ece7ff; font-size: 15px; }
 
 .btn-dl-ppt {
-  background: rgba(109,40,217,.22); border: 1px solid rgba(167,139,250,.5);
-  color: #e9e3ff; text-decoration: none; font-size: 13px; padding: 0 12px;
+  display: inline-flex; align-items: center;
+  text-decoration: none;
 }
-.btn-dl-ppt:hover { background: rgba(109,40,217,.4); }
+.btn-dl-ppt:hover:not(:disabled) { background: #19163a; border-color: var(--violet); }
 @media print { .btn-dl-ppt { display: none; } }
 
 @media (max-width: 720px) {
