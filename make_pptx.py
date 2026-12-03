@@ -3,9 +3,9 @@ make_pptx.py  –  Build Q-PULSE.pptx dari index.html + assets/
 Jalankan: python3 make_pptx.py
 Butuh: pip3 install python-pptx Pillow
 """
-import re, os, io
+import re, os
 from pptx import Presentation
-from pptx.util import Inches, Pt, Emu
+from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN
 from PIL import Image as PILImage
@@ -17,20 +17,18 @@ SURFACE  = RGBColor(0x11,0x11,0x2B)
 BORDER   = RGBColor(0x2D,0x27,0x60)
 VIOLET   = RGBColor(0x6D,0x28,0xD9)
 VIOLET_T = RGBColor(0xA7,0x8B,0xFA)
-BLUE     = RGBColor(0x25,0x63,0xEB)
 BLUE_T   = RGBColor(0x93,0xC5,0xFD)
 TEXT     = RGBColor(0xF1,0xEE,0xFF)
 TEXT_2   = RGBColor(0xC9,0xC3,0xE8)
 MUTED    = RGBColor(0xB3,0xAB,0xDC)
 GREEN    = RGBColor(0x86,0xEF,0xAC)
 WHITE    = RGBColor(0xFF,0xFF,0xFF)
-AMBER    = RGBColor(0xFC,0xD3,0x4D)
 
 W   = Inches(13.333)
 H   = Inches(7.5)
-PAD = Inches(0.72)
+PAD = Inches(0.65)
 
-# ── Helpers ────────────────────────────────────────────────────────────────
+# ── Primitive helpers ──────────────────────────────────────────────────────
 def blank_layout(prs):
     return prs.slide_layouts[6]
 
@@ -39,34 +37,34 @@ def add_bg(slide, color=INK):
     fill.solid()
     fill.fore_color.rgb = color
 
-def rect(slide, x, y, w, h, fill_rgb=SURFACE, line_rgb=None, line_w=Pt(1.2)):
+def box(slide, x, y, w, h, fill=SURFACE, line=None, lw=Pt(1)):
     shp = slide.shapes.add_shape(1, x, y, w, h)
     shp.fill.solid()
-    shp.fill.fore_color.rgb = fill_rgb
-    if line_rgb:
-        shp.line.color.rgb = line_rgb
-        shp.line.width = line_w
+    shp.fill.fore_color.rgb = fill
+    if line:
+        shp.line.color.rgb = line
+        shp.line.width = lw
     else:
         shp.line.fill.background()
     return shp
 
-def txb(slide, text, x, y, w, h,
-        size=22, bold=False, italic=False, color=TEXT,
-        align=PP_ALIGN.LEFT, wrap=True):
+def tx(slide, text, x, y, w, h, size=20, bold=False, italic=False,
+       color=TEXT, align=PP_ALIGN.LEFT, wrap=True):
     tb = slide.shapes.add_textbox(x, y, w, h)
     tf = tb.text_frame
     tf.word_wrap = wrap
-    p  = tf.paragraphs[0]
+    p = tf.paragraphs[0]
     p.alignment = align
-    run = p.add_run()
-    run.text = str(text)
-    run.font.size      = Pt(size)
-    run.font.bold      = bold
-    run.font.italic    = italic
-    run.font.color.rgb = color
+    r = p.add_run()
+    r.text = str(text)
+    r.font.size      = Pt(size)
+    r.font.bold      = bold
+    r.font.italic    = italic
+    r.font.color.rgb = color
     return tb
 
-def img_add(slide, path, x, y, w):
+def pic(slide, path, x, y, w):
+    """Tambah gambar, return tinggi aktual dalam Emu."""
     if not os.path.exists(path):
         return Inches(0)
     with PILImage.open(path) as im:
@@ -75,35 +73,97 @@ def img_add(slide, path, x, y, w):
     slide.shapes.add_picture(path, x, y, w, h)
     return h
 
-def strip(s):
-    return re.sub(r'<[^>]+>', '', s).strip()
-
-def img_centered(slide, base, img_path, y_top, max_w, max_h):
-    """Tambah gambar di tengah horizontal dalam batas max_w x max_h."""
-    path = os.path.join(base, img_path)
+def pic_fit(slide, path, x, y, max_w, max_h):
+    """Tambah gambar masuk dalam batas max_w × max_h, posisi tengah horizontal."""
     if not os.path.exists(path):
         return
     with PILImage.open(path) as im:
         iw, ih = im.size
     scale = min(max_w / iw, max_h / ih)
-    fw = int(iw * scale)
-    fh = int(ih * scale)
-    x  = PAD + (max_w - fw) // 2
-    slide.shapes.add_picture(path, x, y_top, fw, fh)
+    fw = int(iw * scale); fh = int(ih * scale)
+    cx = x + (max_w - fw) // 2
+    cy = y + (max_h - fh) // 2
+    slide.shapes.add_picture(path, cx, cy, fw, fh)
 
-# ── Slide parsers ──────────────────────────────────────────────────────────
+def strip(s):
+    return re.sub(r'<[^>]+>', '', s).strip()
+
+# ── Header standar ─────────────────────────────────────────────────────────
+def header(sl, kicker, h2, kcolor=VIOLET_T, h2size=38):
+    if kicker:
+        tx(sl, kicker, PAD, PAD, W-2*PAD, Inches(0.4), size=19, color=kcolor)
+    tx(sl, h2, PAD, Inches(0.72), W-2*PAD, Inches(0.95), size=h2size, bold=True)
+
+# ── Layout helpers ─────────────────────────────────────────────────────────
+BODY_Y   = Inches(1.72)   # Y mulai konten
+BODY_H   = H - BODY_Y - Inches(0.1)
+
+def layout_text_img(sl, d, base, kcolor=VIOLET_T, fcolor=VIOLET_T, img_idx=0):
+    """Teks bullet kiri, screenshot kanan."""
+    header(sl, d['kicker'], d['h2'], kcolor, 36)
+    IMG_W = Inches(7.0)
+    TXT_W = W - 3*PAD - IMG_W
+    # teks
+    ry = BODY_Y
+    for a, b in d['facts'][:4]:
+        tx(sl, a, PAD, ry, TXT_W, Inches(0.4), size=18, bold=True, color=fcolor)
+        ry += Inches(0.4)
+        tx(sl, b, PAD, ry, TXT_W, Inches(0.52), size=15, color=TEXT_2)
+        ry += Inches(0.6)
+    # gambar
+    if len(d['imgs']) > img_idx:
+        path = os.path.join(base, d['imgs'][img_idx])
+        with PILImage.open(path) as im: iw, ih = im.size
+        ih_px = int(IMG_W * ih / iw)
+        gy = BODY_Y + (BODY_H - ih_px) // 2
+        sl.shapes.add_picture(path, W - IMG_W - PAD, gy, IMG_W, ih_px)
+
+def layout_img_text(sl, d, base, kcolor=VIOLET_T, fcolor=VIOLET_T, img_idx=0):
+    """Screenshot kiri, teks bullet kanan."""
+    header(sl, d['kicker'], d['h2'], kcolor, 36)
+    IMG_W = Inches(7.0)
+    TXT_X = PAD + IMG_W + PAD
+    TXT_W = W - TXT_X - PAD
+    if len(d['imgs']) > img_idx:
+        path = os.path.join(base, d['imgs'][img_idx])
+        with PILImage.open(path) as im: iw, ih = im.size
+        ih_px = int(IMG_W * ih / iw)
+        gy = BODY_Y + (BODY_H - ih_px) // 2
+        sl.shapes.add_picture(path, PAD, gy, IMG_W, ih_px)
+    ry = BODY_Y
+    for a, b in d['facts'][:4]:
+        tx(sl, a, TXT_X, ry, TXT_W, Inches(0.4), size=18, bold=True, color=fcolor)
+        ry += Inches(0.4)
+        tx(sl, b, TXT_X, ry, TXT_W, Inches(0.52), size=15, color=TEXT_2)
+        ry += Inches(0.6)
+
+# ── Parser ─────────────────────────────────────────────────────────────────
 def parse(sec):
     kicker_m = re.search(r'class="kicker[^"]*"[^>]*>([^<]+)', sec)
     h2_m     = re.search(r'<h2[^>]*>(.*?)</h2>', sec, re.DOTALL)
     lead_m   = re.search(r'class="lead"[^>]*>(.*?)</(?:p|div)', sec, re.DOTALL)
     imgs     = re.findall(r'src="(assets/[^"]+)"', sec)
+    # facts: pasangan <b>...</b> <span>...</span> di dalam <li> atau <ul class="facts">
     facts    = [(strip(a), strip(b))
-                for a, b in re.findall(r'<b>([^<]+)</b>.*?<span>([^<]+)', sec, re.DOTALL)]
+                for a, b in re.findall(r'<b>([^<]+)</b>\s*<span>(.*?)</span>', sec, re.DOTALL)]
     rows_raw = re.findall(r'<span class="n">\d+</span>.*?<b>([^<]+)</b>.*?<span>([^<]+)',
                           sec, re.DOTALL)
     rows     = [(strip(a), strip(b)) for a, b in rows_raw]
     notes_m  = re.search(r'class="notes"[^>]*>(.*?)</p>', sec, re.DOTALL)
     end_m    = re.search(r'class="end"[^>]*>(.*?)</p>', sec, re.DOTALL)
+
+    # parse lanes untuk slide s3
+    lanes = []
+    for ab, block in re.findall(r'<div class="lane lane-([ab])[^"]*"[^>]*>(.*?)</ol>\s*</div>', sec, re.DOTALL):
+        name_m = re.search(r'class="lane-name"[^>]*>.*?<b>([^<]+)</b>.*?<span>([^<]+)', block, re.DOTALL)
+        items  = re.findall(r'<li>[^<]*<b>([^<]+)</b>[^<]*<span>([^<]+)', block)
+        lanes.append({
+            'ab'   : ab,
+            'name' : strip(name_m.group(1)) if name_m else ('Alur A' if ab=='a' else 'Alur B'),
+            'sub'  : strip(name_m.group(2)) if name_m else '',
+            'items': [(strip(a), strip(b)) for a, b in items],
+        })
+
     return {
         'kicker': strip(kicker_m.group(1)) if kicker_m else '',
         'h2'    : strip(h2_m.group(1))     if h2_m     else '',
@@ -111,571 +171,491 @@ def parse(sec):
         'imgs'  : imgs,
         'facts' : facts,
         'rows'  : rows,
+        'lanes' : lanes,
         'notes' : strip(notes_m.group(1))  if notes_m  else '',
         'end'   : strip(end_m.group(1))    if end_m    else '',
         'raw'   : sec,
     }
 
-# ── Header helper ──────────────────────────────────────────────────────────
-def header(sl, kicker, h2, h2_size=40, kicker_color=VIOLET_T):
-    if kicker:
-        txb(sl, kicker, PAD, PAD, W-2*PAD, Inches(0.42), size=20, color=kicker_color)
-    txb(sl, h2, PAD, Inches(0.78), W-2*PAD, Inches(0.9),
-        size=h2_size, bold=True)
-
-# ── Layout: facts kiri + gambar kanan ─────────────────────────────────────
-def layout_facts_img(sl, d, base, kicker_color=VIOLET_T, fact_color=VIOLET_T, img_idx=0):
-    header(sl, d['kicker'], d['h2'], h2_size=36, kicker_color=kicker_color)
-    img_w = Inches(6.6)
-    img_x = W - img_w - PAD
-    txt_w = img_x - PAD - Inches(0.3)
-    ry = Inches(1.9)
-    for a, b in d['facts'][:4]:
-        txb(sl, a, PAD, ry, txt_w, Inches(0.42), size=19, bold=True, color=fact_color)
-        ry += Inches(0.42)
-        txb(sl, b, PAD, ry, txt_w, Inches(0.55), size=17, color=TEXT_2)
-        ry += Inches(0.65)
-    if len(d['imgs']) > img_idx:
-        path = os.path.join(base, d['imgs'][img_idx])
-        if os.path.exists(path):
-            with PILImage.open(path) as im: iw, ih = im.size
-            actual_h = int(img_w * ih / iw)
-            cy = max(Inches(1.5), (H - actual_h) // 2)
-            sl.shapes.add_picture(path, img_x, cy, img_w, actual_h)
-
-# ── Layout: gambar kiri + facts kanan ─────────────────────────────────────
-def layout_img_facts(sl, d, base, kicker_color=VIOLET_T, fact_color=VIOLET_T, img_idx=0):
-    header(sl, d['kicker'], d['h2'], h2_size=36, kicker_color=kicker_color)
-    img_w = Inches(6.6)
-    img_x = PAD
-    txt_x = img_x + img_w + Inches(0.3)
-    txt_w = W - txt_x - PAD
-    if len(d['imgs']) > img_idx:
-        path = os.path.join(base, d['imgs'][img_idx])
-        if os.path.exists(path):
-            with PILImage.open(path) as im: iw, ih = im.size
-            actual_h = int(img_w * ih / iw)
-            cy = max(Inches(1.5), (H - actual_h) // 2)
-            sl.shapes.add_picture(path, img_x, cy, img_w, actual_h)
-    ry = Inches(1.9)
-    for a, b in d['facts'][:4]:
-        txb(sl, a, txt_x, ry, txt_w, Inches(0.42), size=19, bold=True, color=fact_color)
-        ry += Inches(0.42)
-        txb(sl, b, txt_x, ry, txt_w, Inches(0.55), size=17, color=TEXT_2)
-        ry += Inches(0.65)
-
 # ══════════════════════════════════════════════════════════════════════════
-# RENDERERS
+#  RENDERERS
 # ══════════════════════════════════════════════════════════════════════════
 
-# Slide 1 — Q-PULSE (title)
-def r_title(sl, d, base):
+# 01 — Q-PULSE title
+def r_s1(sl, d, base):
     add_bg(sl)
-    rect(sl, W-Inches(6.3), 0, Inches(6.3), H, fill_rgb=PANEL)
-    txb(sl, 'QMDxKiro, November 2026', PAD, PAD, Inches(5), Inches(0.4), size=20, color=MUTED)
-    txb(sl, 'Q-PULSE', PAD, Inches(1.1), Inches(5.5), Inches(2.4),
-        size=96, bold=True, color=VIOLET_T)
+    box(sl, W-Inches(6.1), 0, Inches(6.1), H, fill=PANEL)
+    tx(sl, 'QMDxKiro, November 2026', PAD, PAD, Inches(5), Inches(0.4), size=19, color=MUTED)
+    tx(sl, 'Q-PULSE', PAD, Inches(1.1), Inches(5.5), Inches(2.4), size=90, bold=True, color=VIOLET_T)
     lead = d['lead'] or 'Dari requirement sampai pengingat di WhatsApp, dan cek defect langsung terhadap desain Figma.'
-    txb(sl, lead, PAD, Inches(3.8), Inches(5.4), Inches(1.4), size=22, color=TEXT)
+    tx(sl, lead, PAD, Inches(3.8), Inches(5.4), Inches(1.4), size=21, color=TEXT)
+    # dua screenshot
     for i, img in enumerate(d['imgs'][:2]):
-        img_add(sl, os.path.join(base, img), W-Inches(5.9), Inches(0.3+i*3.5), Inches(5.5))
+        path = os.path.join(base, img)
+        if os.path.exists(path):
+            with PILImage.open(path) as im: iw, ih = im.size
+            w = Inches(5.3)
+            h = int(w * ih / iw)
+            x = W - w - Inches(0.1)
+            y = Inches(0.25 + i*3.4)
+            sl.shapes.add_picture(path, x, y, w, h)
 
 
-# Slide 2 — Latar belakang
-def r_latar(sl, d, base):
+# 02 — Latar belakang (panel kiri + 4 baris kanan)
+def r_s2(sl, d, base):
     add_bg(sl)
-    rect(sl, 0, 0, Inches(5.0), H, fill_rgb=PANEL)
-    txb(sl, d['kicker'], PAD, Inches(2.2), Inches(4.2), Inches(0.4), size=22, color=VIOLET_T)
-    txb(sl, d['h2'], PAD, Inches(2.65), Inches(4.5), Inches(2.0), size=42, bold=True)
-    rx = Inches(5.4)
-    ry = Inches(0.55)
-    rows = d['rows'] or [
-        ('Menulis test case', 'Skenario per biller ditulis satu per satu, lalu disalin lagi ke Jira dan Confluence.'),
-        ('Mengisi tiket UQA', 'Lebih dari 20 field di Jira, hampir semuanya sama dengan tiket sebelumnya.'),
-        ('Mengingatkan tiket', 'Tiket yang belum Done dicek satu per satu, lalu dikabari lewat chat.'),
-        ('Memeriksa defect', 'Screenshot dibandingkan dengan frame Figma menggunakan mata.'),
+    box(sl, 0, 0, Inches(5.0), H, fill=PANEL)
+    tx(sl, d['kicker'], PAD, Inches(2.1), Inches(4.2), Inches(0.4), size=21, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(2.6), Inches(4.4), Inches(2.0), size=40, bold=True)
+    rx = Inches(5.3); ry = Inches(0.5)
+    nums = ['01','02','03','04']
+    items = d['rows'] or [
+        ('Menulis test case',   'Skenario ditulis satu per satu, lalu disalin ke Jira dan Confluence.'),
+        ('Mengisi tiket UQA',   'Lebih dari 20 field di Jira, hampir semuanya sama setiap saat.'),
+        ('Mengingatkan tiket',  'Tiket yang belum Done dicek satu per satu, lalu dikabari lewat chat.'),
+        ('Memeriksa defect',    'Screenshot dibandingkan dengan frame Figma menggunakan mata.'),
     ]
-    for n, (a, b) in enumerate(rows[:4], 1):
-        txb(sl, f'0{n}', rx, ry, Inches(0.7), Inches(0.6), size=36, bold=True, color=VIOLET_T)
-        txb(sl, a, rx+Inches(0.9), ry+Inches(0.05), Inches(7.3), Inches(0.42), size=24, bold=True)
-        ry += Inches(0.47)
-        txb(sl, b, rx+Inches(0.9), ry, Inches(7.3), Inches(0.42), size=18, color=TEXT_2)
-        ry += Inches(0.52)
-        rect(sl, rx, ry, Inches(8.0), Pt(1), fill_rgb=BORDER)
+    for n, (a, b) in zip(nums, items[:4]):
+        tx(sl, n, rx, ry, Inches(0.7), Inches(0.6), size=34, bold=True, color=VIOLET_T)
+        tx(sl, a, rx+Inches(0.85), ry+Inches(0.05), Inches(7.5), Inches(0.4), size=23, bold=True)
+        ry += Inches(0.45)
+        tx(sl, b, rx+Inches(0.85), ry, Inches(7.5), Inches(0.4), size=17, color=TEXT_2)
+        ry += Inches(0.5)
+        box(sl, rx, ry, Inches(8.1), Pt(1), fill=BORDER)
         ry += Inches(0.1)
 
 
-# Slide 3 — QCDSM
-def r_qcdsm(sl, d, base):
+# 03 — QCDSM
+def r_sq(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=36)
+    header(sl, d['kicker'], d['h2'], h2size=36)
     rows = [
-        ('Q','Quality','Test case ditulis manual',
+        ('Q','Quality',  'Test case ditulis manual',
          '100% requirement didukung test case dari AI, dibaca langsung dari FRD'),
-        ('C','Cost','Dokumentasi Confluence manual',
+        ('C','Cost',     'Dokumentasi Confluence manual',
          'Halaman Confluence dan Test Jira terbentuk otomatis dalam sekali klik'),
-        ('D','Delivery','Miss SLA QA 33%',
+        ('D','Delivery', 'Miss SLA QA 33%',
          'Monitoring UQA real-time, Miss SLA QA turun ke <5%'),
-        ('S','Safety','Potensi issue di production',
+        ('S','Safety',   'Potensi issue di production',
          'Defect ketemu lebih awal lewat Compare Defect, target zero critical defect'),
-        ('M','Morale','Follow-up UQA manual',
+        ('M','Morale',   'Follow-up UQA manual',
          'Pengingat UQA otomatis ke WhatsApp, tidak ada tiket yang terlupa'),
     ]
-    ry = Inches(1.75); rh = Inches(0.98)
+    ry = Inches(1.72); rh = Inches(1.0)
     for ltr, cat, prob, sol in rows:
-        txb(sl, ltr, PAD, ry, Inches(0.65), rh, size=40, bold=True, color=VIOLET_T)
-        txb(sl, cat.upper(), Inches(1.4), ry+Inches(0.05), Inches(2.2), Inches(0.3),
-            size=14, color=MUTED)
-        txb(sl, prob, Inches(1.4), ry+Inches(0.38), Inches(2.5), Inches(0.5),
-            size=20, bold=True)
-        rect(sl, Inches(4.0), ry+Inches(0.2), Inches(0.03), Inches(0.58), fill_rgb=VIOLET)
-        txb(sl, sol, Inches(4.2), ry+Inches(0.15), Inches(8.7), Inches(0.68), size=20, color=TEXT)
-        rect(sl, PAD, ry+rh, W-2*PAD, Pt(1), fill_rgb=BORDER)
+        tx(sl, ltr, PAD, ry, Inches(0.65), rh, size=38, bold=True, color=VIOLET_T)
+        tx(sl, cat.upper(), Inches(1.35), ry+Inches(0.05), Inches(2.3), Inches(0.28),
+           size=13, color=MUTED)
+        tx(sl, prob, Inches(1.35), ry+Inches(0.36), Inches(2.6), Inches(0.48),
+           size=19, bold=True)
+        box(sl, Inches(4.05), ry+Inches(0.22), Inches(0.03), Inches(0.55), fill=VIOLET)
+        tx(sl, sol, Inches(4.2), ry+Inches(0.17), Inches(8.8), Inches(0.65), size=19, color=TEXT)
+        box(sl, PAD, ry+rh, W-2*PAD, Pt(1), fill=BORDER)
         ry += rh
 
 
-# Slide 4 — Dua alur (Alur A + Alur B)
-def r_lanes(sl, d, base):
+# 04 — Dua alur (lane-a + lane-b)
+def r_s3(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=40)
+    header(sl, d['kicker'], d['h2'], h2size=38)
 
-    # Parse kedua lane langsung dari HTML mentah
-    sec = d['raw']
-    lane_blocks = re.findall(
-        r'<div class="lane lane-([ab])[^"]*">(.*?)</div>\s*</div>',
-        sec, re.DOTALL)
+    fallback = [
+        {'ab':'a','name':'Alur A','sub':'Test case sampai WhatsApp','items':[
+            ('Buat Akun NS','Username, alias, nomor HP. Sampai 5 akun sekaligus'),
+            ('Test case','Dari FRD ke skenario. Test Jira dan Confluence sekali klik'),
+            ('Tiket UQA','Form terisi otomatis, tiket dibuat setelah kamu klik'),
+            ('WhatsApp','Pengingat dan laporan terkirim ke nomor atau grup'),
+        ]},
+        {'ab':'b','name':'Alur B','sub':'Compare Defect','items':[
+            ('Desain dan defect','Frame Figma atau gambar upload, plus gambar dari tiket Jira'),
+            ('Perbandingan','Berdampingan, slider, atau overlay, dengan analisis AI opsional'),
+            ('Komentar Jira','Draf direview dulu, lalu dikirim bersama gambar bertanda'),
+        ]},
+    ]
+    lanes = d['lanes'] if len(d['lanes']) >= 2 else fallback
 
-    lane_defs = {
-        'a': {
-            'name': 'Alur A', 'sub': 'Test case sampai WhatsApp', 'color': VIOLET_T,
-            'items': [
-                ('Buat Akun NS', 'Username, alias, nomor HP. Sampai 5 akun sekaligus'),
-                ('Test case', 'Dari FRD ke skenario. Test Jira dan halaman Confluence sekali klik'),
-                ('Tiket UQA', 'Form terisi otomatis, tiket dibuat di Jira setelah kamu klik'),
-                ('WhatsApp', 'Pengingat dan laporan terkirim ke nomor atau grup'),
-            ]
-        },
-        'b': {
-            'name': 'Alur B', 'sub': 'Compare Defect', 'color': BLUE_T,
-            'items': [
-                ('Desain dan defect', 'Frame Figma atau gambar upload, plus gambar dari tiket Jira'),
-                ('Perbandingan', 'Berdampingan, slider, atau overlay, dengan analisis AI opsional'),
-                ('Komentar Jira', 'Draf direview dulu, lalu dikirim bersama gambar bertanda'),
-            ]
-        },
-    }
+    colors = {'a': VIOLET_T, 'b': BLUE_T}
+    LANE_Y   = [Inches(1.85), Inches(4.55)]
+    NODE_H   = Inches(1.2)
+    NAME_W   = Inches(2.2)
+    NODE_W   = Inches(2.35)
+    NODE_GAP = Inches(2.52)
+    NODE_X0  = PAD + NAME_W + Inches(0.3)
 
-    for li, ab in enumerate(['a', 'b']):
-        ld   = lane_defs[ab]
-        lc   = ld['color']
-        ry   = Inches(1.9) + li * Inches(2.6)
-        # Coba parse dari HTML, fallback ke hardcoded
-        items = ld['items']
-        if lane_blocks:
-            for lab, raw_block in lane_blocks:
-                if lab == ab:
-                    parsed = [(strip(a), strip(b))
-                              for a, b in re.findall(r'<b>([^<]+)</b>.*?<span>([^<]+)', raw_block, re.DOTALL)]
-                    if parsed:
-                        items = parsed
-                    break
+    for li, lane in enumerate(lanes[:2]):
+        lc  = colors.get(lane['ab'], VIOLET_T)
+        ry  = LANE_Y[li]
 
-        txb(sl, ld['name'], PAD, ry, Inches(2.1), Inches(0.46), size=28, bold=True, color=lc)
-        txb(sl, ld['sub'],  PAD, ry+Inches(0.5), Inches(2.1), Inches(0.38), size=16, color=TEXT_2)
+        # Nama + sub-label
+        tx(sl, lane['name'], PAD, ry,              NAME_W, Inches(0.46), size=26, bold=True, color=lc)
+        tx(sl, lane['sub'],  PAD, ry+Inches(0.5),  NAME_W, Inches(0.38), size=14, color=TEXT_2)
 
-        item_x = Inches(2.6)
-        item_w = Inches(2.3)
-        gap    = Inches(2.5)
+        # Node-node
+        items = lane['items']
         for j, (ia, ib) in enumerate(items[:4]):
-            ix = item_x + j * gap
-            rect(sl, ix, ry, item_w, Inches(0.9), fill_rgb=SURFACE, line_rgb=lc)
-            txb(sl, ia, ix+Inches(0.12), ry+Inches(0.08), item_w-Inches(0.22),
-                Inches(0.38), size=17, bold=True, color=lc)
-            txb(sl, ib, ix+Inches(0.12), ry+Inches(0.5), item_w-Inches(0.22),
-                Inches(0.35), size=13, color=TEXT_2)
+            nx = NODE_X0 + j * NODE_GAP
+            box(sl, nx, ry, NODE_W, NODE_H, fill=SURFACE, line=lc)
+            tx(sl, ia, nx+Inches(0.12), ry+Inches(0.1),
+               NODE_W-Inches(0.22), Inches(0.4), size=16, bold=True, color=lc)
+            tx(sl, ib, nx+Inches(0.12), ry+Inches(0.55),
+               NODE_W-Inches(0.22), Inches(0.6), size=12, color=TEXT_2)
+            # panah antar node
             if j < len(items)-1:
-                txb(sl, '→', ix+item_w, ry+Inches(0.28), Inches(0.2), Inches(0.4),
-                    size=18, color=lc, align=PP_ALIGN.CENTER)
+                tx(sl, '→', nx+NODE_W, ry+Inches(0.42), Inches(0.17), Inches(0.4),
+                   size=16, color=lc, align=PP_ALIGN.CENTER)
 
 
-# Slide 5 — Login
-def r_login(sl, d, base):
+# 05 — Login
+def r_slogin(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=36)
+    header(sl, d['kicker'], d['h2'], h2size=36)
+
     pairs = [
         ('Username dan password',
          'Pakai username/password BRIlian ID. Password dibuang setelahnya, tidak disimpan.',
          'Q-PULSE membuat token sesi 1 hari',
          'Dibuat di Jira dan Confluence atas namamu.'),
         ('Personal Access Token',
-         'Buat sendiri di profil Jira dan Confluence. Tanpa batas waktu.',
+         'Buat sendiri di profil Jira dan Confluence. Bisa dipakai tanpa batas waktu.',
          'Sesi aktif 8 jam',
-         'Token di memori server, bukan browser/file. Dicabut saat logout.'),
+         'Token di memori server, bukan browser atau file. Dicabut saat logout.'),
     ]
-    ry = Inches(1.9)
+    ry = Inches(1.85)
     for a, as_, b, bs in pairs:
-        rect(sl, PAD, ry, Inches(4.0), Inches(1.05), fill_rgb=SURFACE, line_rgb=VIOLET)
-        txb(sl, a, PAD+Inches(0.15), ry+Inches(0.1), Inches(3.7), Inches(0.42),
-            size=19, bold=True, color=VIOLET_T)
-        txb(sl, as_, PAD+Inches(0.15), ry+Inches(0.57), Inches(3.7), Inches(0.42),
-            size=15, color=TEXT_2)
-        txb(sl, '→', Inches(4.3), ry+Inches(0.32), Inches(0.5), Inches(0.45),
-            size=24, color=VIOLET_T, align=PP_ALIGN.CENTER)
-        rect(sl, Inches(4.95), ry, Inches(4.6), Inches(1.05), fill_rgb=SURFACE, line_rgb=BORDER)
-        txb(sl, b, Inches(5.1), ry+Inches(0.1), Inches(4.3), Inches(0.42),
-            size=19, bold=True)
-        txb(sl, bs, Inches(5.1), ry+Inches(0.57), Inches(4.3), Inches(0.42),
-            size=15, color=TEXT_2)
+        # kotak kiri
+        box(sl, PAD, ry, Inches(4.1), Inches(1.05), fill=SURFACE, line=VIOLET)
+        tx(sl, a,  PAD+Inches(0.15), ry+Inches(0.1),  Inches(3.8), Inches(0.4), size=18, bold=True, color=VIOLET_T)
+        tx(sl, as_, PAD+Inches(0.15), ry+Inches(0.57), Inches(3.8), Inches(0.4), size=14, color=TEXT_2)
+        tx(sl, '→', Inches(4.4), ry+Inches(0.32), Inches(0.4), Inches(0.4), size=22, color=VIOLET_T, align=PP_ALIGN.CENTER)
+        # kotak kanan
+        box(sl, Inches(4.95), ry, Inches(4.6), Inches(1.05), fill=SURFACE, line=BORDER)
+        tx(sl, b,  Inches(5.1), ry+Inches(0.1),  Inches(4.3), Inches(0.4), size=18, bold=True)
+        tx(sl, bs, Inches(5.1), ry+Inches(0.57), Inches(4.3), Inches(0.4), size=14, color=TEXT_2)
         ry += Inches(1.25)
-    rect(sl, PAD, ry, Inches(9.7), Inches(0.72), fill_rgb=RGBColor(0x0d,0x1a,0x0d), line_rgb=GREEN)
-    txb(sl, '✓  Tiket, Test, komentar, dan halaman Confluence tercatat atas namamu',
-        PAD+Inches(0.15), ry+Inches(0.17), Inches(9.4), Inches(0.42),
-        size=19, bold=True, color=GREEN)
+
+    # baris bawah hijau
+    box(sl, PAD, ry, Inches(9.7), Inches(0.75), fill=RGBColor(0x0d,0x1a,0x0d), line=GREEN)
+    tx(sl, '✓  Tiket, Test, komentar, dan halaman Confluence tercatat atas namamu',
+       PAD+Inches(0.15), ry+Inches(0.17), Inches(9.4), Inches(0.42), size=18, bold=True, color=GREEN)
+
+    # dua screenshot
     for i, img in enumerate(d['imgs'][:2]):
-        img_add(sl, os.path.join(base, img), Inches(10.3), Inches(1.6+i*2.9), Inches(2.75))
+        path = os.path.join(base, img)
+        if os.path.exists(path):
+            with PILImage.open(path) as im: iw, ih = im.size
+            w = Inches(2.65)
+            h = int(w * ih / iw)
+            sl.shapes.add_picture(path, Inches(10.35), Inches(1.65 + i*2.9), w, h)
 
 
-# Slide 6 — FRD
-def r_frd(sl, d, base):
+# 06 — FRD
+def r_sfrd(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=36)
-    docs = [('FRD','Dokumen utama', VIOLET),
-            ('TRD','Opsional', BORDER),
-            ('API doc, flow','Opsional, sampai 5 dokumen', BORDER)]
-    ry = Inches(1.9)
+    header(sl, d['kicker'], d['h2'], h2size=36)
+
+    docs = [('FRD','Dokumen utama', VIOLET), ('TRD','Opsional', BORDER), ('API doc, flow','Opsional, sampai 5 dokumen', BORDER)]
+    ry = Inches(1.85)
     for n, s, lc in docs:
-        rect(sl, PAD, ry, Inches(4.6), Inches(0.72), fill_rgb=SURFACE, line_rgb=lc)
-        txb(sl, n, PAD+Inches(0.15), ry+Inches(0.12), Inches(2.0), Inches(0.42), size=20, bold=True)
-        txb(sl, s, Inches(3.1), ry+Inches(0.2), Inches(1.3), Inches(0.3),
-            size=14, color=TEXT_2, align=PP_ALIGN.RIGHT)
-        ry += Inches(0.85)
-    txb(sl, '↓', PAD+Inches(1.9), ry+Inches(0.05), Inches(0.5), Inches(0.5),
-        size=28, color=VIOLET_T, align=PP_ALIGN.CENTER)
-    ry += Inches(0.6)
-    rect(sl, PAD, ry, Inches(4.6), Inches(0.9), fill_rgb=SURFACE, line_rgb=BLUE_T)
-    txb(sl, 'Requirement gabungan', PAD+Inches(0.15), ry+Inches(0.1), Inches(4.3), Inches(0.38),
-        size=20, bold=True)
-    txb(sl, 'Diedit dulu kalau perlu, lalu AI menyusun skenario',
-        PAD+Inches(0.15), ry+Inches(0.52), Inches(4.3), Inches(0.33), size=15, color=TEXT_2)
+        box(sl, PAD, ry, Inches(4.6), Inches(0.72), fill=SURFACE, line=lc)
+        tx(sl, n, PAD+Inches(0.15), ry+Inches(0.14), Inches(2.3), Inches(0.4), size=19, bold=True)
+        tx(sl, s, Inches(3.3), ry+Inches(0.22), Inches(1.1), Inches(0.3), size=13, color=TEXT_2, align=PP_ALIGN.RIGHT)
+        ry += Inches(0.84)
+    tx(sl, '↓', PAD+Inches(1.9), ry, Inches(0.5), Inches(0.45), size=26, color=VIOLET_T, align=PP_ALIGN.CENTER)
+    ry += Inches(0.5)
+    box(sl, PAD, ry, Inches(4.6), Inches(0.9), fill=SURFACE, line=BLUE_T)
+    tx(sl, 'Requirement gabungan', PAD+Inches(0.15), ry+Inches(0.12), Inches(4.3), Inches(0.38), size=18, bold=True)
+    tx(sl, 'Diedit dulu kalau perlu, lalu AI menyusun skenario',
+       PAD+Inches(0.15), ry+Inches(0.52), Inches(4.3), Inches(0.3), size=14, color=TEXT_2)
+
+    # panel kanan: judul FRD → semua tempat
     rx = Inches(5.5); rw = Inches(7.5)
-    txb(sl, 'Judul FRD jadi nama di semua tempat', rx, Inches(1.9), rw, Inches(0.38),
-        size=20, bold=True, color=MUTED)
-    rect(sl, rx, Inches(2.38), rw, Inches(0.72), fill_rgb=SURFACE, line_rgb=VIOLET)
-    txb(sl, 'FRD-DGR-0001-  Pembayaran Tagihan Listrik',
-        rx+Inches(0.15), Inches(2.44), rw-Inches(0.3), Inches(0.52), size=22, bold=True)
-    txb(sl, 'Awalan FRD dibuang otomatis. Judul tetap bisa diedit.',
-        rx, Inches(3.18), rw, Inches(0.3), size=14, color=TEXT_2)
-    targets = [('Epic','Pembayaran Tagihan Listrik'),
-               ('Test Set','Pembayaran Tagihan Listrik'),
-               ('Folder Test Repository','/Pembayaran Tagihan Listrik'),
-               ('Halaman Confluence','Judul diusulkan sama, bisa diganti')]
-    tgy = Inches(3.6); cw = Inches(3.6)
+    tx(sl, 'Judul FRD jadi nama di semua tempat', rx, Inches(1.85), rw, Inches(0.35),
+       size=19, bold=True, color=MUTED)
+    box(sl, rx, Inches(2.3), rw, Inches(0.72), fill=SURFACE, line=VIOLET)
+    tx(sl, 'FRD-DGR-0001-  Pembayaran Tagihan Listrik',
+       rx+Inches(0.15), Inches(2.37), rw-Inches(0.3), Inches(0.52), size=21, bold=True)
+    tx(sl, 'Awalan FRD dibuang otomatis. Judul tetap bisa diedit.',
+       rx, Inches(3.1), rw, Inches(0.3), size=13, color=TEXT_2)
+    targets = [('Epic','Pembayaran Tagihan Listrik'),('Test Set','Pembayaran Tagihan Listrik'),
+               ('Folder Test Repository','/Pembayaran Tagihan Listrik'),('Halaman Confluence','Judul diusulkan sama, bisa diganti')]
+    cw = Inches(3.6); tgy = Inches(3.52)
     for ti, (a, b) in enumerate(targets):
-        tx = rx + (ti%2)*cw; ty = tgy + (ti//2)*Inches(0.95)
-        rect(sl, tx, ty, cw-Inches(0.1), Inches(0.85), fill_rgb=SURFACE, line_rgb=BORDER)
-        txb(sl, a, tx+Inches(0.1), ty+Inches(0.08), cw-Inches(0.2), Inches(0.3),
-            size=14, bold=True, color=VIOLET_T)
-        txb(sl, b, tx+Inches(0.1), ty+Inches(0.44), cw-Inches(0.2), Inches(0.35),
-            size=15, color=TEXT)
+        tx_ = rx + (ti%2)*cw; ty = tgy + (ti//2)*Inches(0.95)
+        box(sl, tx_, ty, cw-Inches(0.12), Inches(0.85), fill=SURFACE, line=BORDER)
+        tx(sl, a, tx_+Inches(0.12), ty+Inches(0.1), cw-Inches(0.24), Inches(0.3), size=13, bold=True, color=VIOLET_T)
+        tx(sl, b, tx_+Inches(0.12), ty+Inches(0.46), cw-Inches(0.24), Inches(0.33), size=15, color=TEXT)
 
 
-# Slide 7 — Requirement masuk, skenario keluar  (s4: facts kiri, gambar kanan)
+# 07 — Requirement masuk, skenario keluar (s4: facts kiri, screenshot kanan)
 def r_s4(sl, d, base):
     add_bg(sl)
-    layout_facts_img(sl, d, base)
+    layout_text_img(sl, d, base)
 
 
-# Slide 8 — Review skenario  (s5: gambar kiri, facts kanan)
+# 08 — Kamu yang memutuskan (s5: screenshot kiri, facts kanan)
 def r_s5(sl, d, base):
     add_bg(sl)
-    layout_img_facts(sl, d, base)
+    layout_img_text(sl, d, base)
 
 
-# Slide 9 — Jira + Confluence sekali klik (sauto)
+# 09 — Jira + Confluence sekali klik (sauto: facts kiri, 2 screenshot kanan vertikal)
 def r_sauto(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=36)
-    txt_w = Inches(5.5)
-    ry = Inches(1.9)
+    header(sl, d['kicker'], d['h2'], h2size=36)
+    TXT_W = Inches(5.4)
+    ry = BODY_Y
     for a, b in d['facts'][:4]:
-        txb(sl, a, PAD, ry, txt_w, Inches(0.4), size=19, bold=True, color=VIOLET_T)
+        tx(sl, a, PAD, ry, TXT_W, Inches(0.4), size=18, bold=True, color=VIOLET_T)
         ry += Inches(0.4)
-        txb(sl, b, PAD, ry, txt_w, Inches(0.55), size=16, color=TEXT_2)
-        ry += Inches(0.65)
-    bx = Inches(6.4); bw = Inches(6.5); by = Inches(1.75)
-    # pratinjau
-    rect(sl, bx, by, bw, Inches(2.1), fill_rgb=SURFACE, line_rgb=BORDER)
-    txb(sl, 'Pratinjau (cek dulu sebelum dibuat)', bx+Inches(0.15), by+Inches(0.1),
-        bw-Inches(0.3), Inches(0.3), size=14, color=MUTED)
-    plines = [
-        'Project: DEMO',
-        'Epic: Pembayaran Tagihan Listrik (akan dibuat baru)',
-        'Test Set: Pembayaran Tagihan Listrik (akan dibuat baru)',
-        'Folder: /Pembayaran Tagihan Listrik',
-        'Test: 7 akan dibuat  |  Confluence: SC - Pembayaran...',
-    ]
-    pry = by + Inches(0.5)
-    for ln in plines:
-        txb(sl, ln, bx+Inches(0.15), pry, bw-Inches(0.3), Inches(0.3), size=14, color=TEXT)
-        pry += Inches(0.3)
-    # hasil
-    hby = by + Inches(2.3)
-    rect(sl, bx, hby, bw, Inches(1.4), fill_rgb=RGBColor(0x0d,0x1a,0x0d), line_rgb=GREEN)
-    txb(sl, '✓  Jira selesai: 7 Test dibuat, 0 gagal',
-        bx+Inches(0.15), hby+Inches(0.1), bw-Inches(0.3), Inches(0.35),
-        size=16, bold=True, color=GREEN)
-    txb(sl, 'Epic: DEMO-100  |  Test Set: DEMO-101  |  Folder: /Pembayaran Tagihan Listrik',
-        bx+Inches(0.15), hby+Inches(0.5), bw-Inches(0.3), Inches(0.3), size=13, color=GREEN)
-    txb(sl, 'Test: TC001 DEMO-102, TC002 DEMO-103... (+5 lainnya)',
-        bx+Inches(0.15), hby+Inches(0.82), bw-Inches(0.3), Inches(0.3), size=13, color=GREEN)
-    conf_by = hby + Inches(1.55)
-    rect(sl, bx, conf_by, bw, Inches(1.1), fill_rgb=RGBColor(0x0d,0x1a,0x0d), line_rgb=GREEN)
-    txb(sl, '✓  Halaman Confluence Berhasil Dibuat!',
-        bx+Inches(0.15), conf_by+Inches(0.08), bw-Inches(0.3), Inches(0.3),
-        size=15, bold=True, color=GREEN)
-    txb(sl, 'SC - Pembayaran Tagihan Listrik  |  Total TC: 7  |  No. Test Case: TC001 → DEMO-102',
-        bx+Inches(0.15), conf_by+Inches(0.46), bw-Inches(0.3), Inches(0.3), size=12, color=GREEN)
-    txb(sl, 'Data contoh', bx+Inches(0.15), by-Inches(0.32), Inches(1.5), Inches(0.28),
-        size=14, color=VIOLET_T)
+        tx(sl, b, PAD, ry, TXT_W, Inches(0.52), size=15, color=TEXT_2)
+        ry += Inches(0.6)
+    # 2 screenshot bertumpuk di kanan
+    IMG_W = Inches(6.8)
+    ix = W - IMG_W - PAD
+    iy = BODY_Y
+    for img in d['imgs'][:2]:
+        path = os.path.join(base, img)
+        if os.path.exists(path):
+            with PILImage.open(path) as im: iw, ih = im.size
+            iw_px = IMG_W
+            ih_px = int(IMG_W * ih / iw)
+            sl.shapes.add_picture(path, ix, iy, iw_px, ih_px)
+            iy += ih_px + Inches(0.18)
 
 
-# Slide 10 — Rapi di Jira (sstr)
+# 10 — Rapi di Jira (sstr: tree kiri + checklist kanan)
 def r_sstr(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=36)
-    tree_w = Inches(6.0)
+    header(sl, d['kicker'], d['h2'], h2size=36)
+    TREE_W = Inches(5.9)
     nodes = [
-        ('Epic',       'Pembayaran Tagihan Listrik', 'DEMO-100', VIOLET_T, 0),
-        ('Test Set',   'Pembayaran Tagihan Listrik', 'DEMO-101', VIOLET_T, 1),
-        ('Test',       'TC001 Pembayaran tagihan berhasil', 'DEMO-102', VIOLET_T, 2),
-        ('Test',       'TC002 Tagihan listrik sudah dibayar', 'DEMO-103', VIOLET_T, 2),
-        ('',           'dan 5 Test lainnya...', '', MUTED, 2),
-        ('Folder',     '/Pembayaran Tagihan Listrik', '', BLUE_T, 0),
-        ('Confluence', 'No. Test Case: TC001  DEMO-102', '', BLUE_T, 0),
+        ('Epic',      'Pembayaran Tagihan Listrik',          'DEMO-100', VIOLET_T, 0),
+        ('Test Set',  'Pembayaran Tagihan Listrik',          'DEMO-101', VIOLET_T, 1),
+        ('Test',      'TC001 Pembayaran tagihan berhasil',   'DEMO-102', VIOLET_T, 2),
+        ('Test',      'TC002 Tagihan listrik sudah dibayar', 'DEMO-103', VIOLET_T, 2),
+        ('',          'dan 5 Test lainnya...',               '',         MUTED,    2),
+        ('Folder',    '/Pembayaran Tagihan Listrik',         '',         BLUE_T,   0),
+        ('Confluence','No. Test Case: TC001  DEMO-102',      '',         BLUE_T,   0),
     ]
-    ry = Inches(1.9)
+    ry = BODY_Y
     for typ, name, code, lc, indent in nodes:
-        x  = PAD + indent * Inches(0.6)
-        bw = tree_w - indent * Inches(0.6)
-        bh = Inches(0.68)
-        lrc = lc if indent > 0 else BORDER
-        rect(sl, x, ry, bw, bh, fill_rgb=SURFACE, line_rgb=lrc)
+        x  = PAD + indent * Inches(0.55)
+        bw = TREE_W - indent * Inches(0.55)
+        bh = Inches(0.65)
+        box(sl, x, ry, bw, bh, fill=SURFACE, line=(lc if indent > 0 else BORDER))
         if typ:
-            txb(sl, typ, x+Inches(0.1), ry+Inches(0.05), Inches(1.1), Inches(0.3),
-                size=13, bold=True, color=lc)
-        txb(sl, name,
-            x+Inches(1.25 if typ else 0.1), ry+Inches(0.17),
-            bw-Inches(1.6 if code else 0.3), Inches(0.4), size=16, bold=bool(typ))
+            tx(sl, typ, x+Inches(0.1), ry+Inches(0.05), Inches(1.1), Inches(0.3),
+               size=12, bold=True, color=lc)
+        tx(sl, name, x+Inches(1.25 if typ else 0.1), ry+Inches(0.17),
+           bw-Inches(1.6 if code else 0.3), Inches(0.38), size=15, bold=bool(typ))
         if code:
-            txb(sl, code, x+bw-Inches(1.5), ry+Inches(0.17), Inches(1.4), Inches(0.35),
-                size=14, color=BLUE_T, align=PP_ALIGN.RIGHT)
-        ry += Inches(0.75)
+            tx(sl, code, x+bw-Inches(1.5), ry+Inches(0.17), Inches(1.4), Inches(0.35),
+               size=13, color=BLUE_T, align=PP_ALIGN.RIGHT)
+        ry += Inches(0.72)
+
+    # checklist kanan
     checks = [
-        ('Epic sudah ada?', 'Epic dengan judul yang sama dipakai ulang, tidak dibuat baru.'),
-        ('Judulnya beda sedikit?', 'Q-PULSE menyarankan Epic yang mirip. Klik sekali untuk memakainya.'),
-        ('Belum ada sama sekali?', 'Epic dibuat otomatis, lewat WBS Gantt kalau project mewajibkannya.'),
-        ('Dijalankan ulang?', 'Test yang sudah ada di Test Set dilewati. Aman diulang.'),
+        ('Epic sudah ada?',         'Judul yang sama dipakai ulang, tidak dibuat baru.'),
+        ('Judulnya beda sedikit?',  'Q-PULSE menyarankan Epic yang mirip. Klik untuk memakainya.'),
+        ('Belum ada sama sekali?',  'Epic dibuat otomatis, lewat WBS Gantt kalau project mewajibkannya.'),
+        ('Dijalankan ulang?',       'Test yang sudah ada di Test Set dilewati. Aman diulang.'),
     ]
-    cx = PAD + tree_w + Inches(0.5)
+    cx = PAD + TREE_W + Inches(0.5)
     cw = W - cx - PAD
-    cnum = Inches(0.5); cy = Inches(1.9)
+    cy = BODY_Y
     for n, (a, b) in enumerate(checks, 1):
-        rect(sl, cx, cy+Inches(0.05), cnum, cnum, fill_rgb=PANEL)
-        txb(sl, str(n), cx, cy+Inches(0.05), cnum, cnum, size=18, bold=True,
-            color=WHITE, align=PP_ALIGN.CENTER)
-        txb(sl, a, cx+cnum+Inches(0.15), cy, cw-cnum-Inches(0.15), Inches(0.4),
-            size=19, bold=True)
-        txb(sl, b, cx+cnum+Inches(0.15), cy+Inches(0.42), cw-cnum-Inches(0.15), Inches(0.42),
-            size=16, color=TEXT_2)
-        rect(sl, cx, cy+Inches(0.9), cw, Pt(1), fill_rgb=BORDER)
-        cy += Inches(1.0)
+        CNUM = Inches(0.46)
+        box(sl, cx, cy+Inches(0.05), CNUM, CNUM, fill=PANEL)
+        tx(sl, str(n), cx, cy+Inches(0.05), CNUM, CNUM, size=16, bold=True, color=WHITE, align=PP_ALIGN.CENTER)
+        tx(sl, a, cx+CNUM+Inches(0.14), cy,              cw-CNUM-Inches(0.14), Inches(0.38), size=18, bold=True)
+        tx(sl, b, cx+CNUM+Inches(0.14), cy+Inches(0.4),  cw-CNUM-Inches(0.14), Inches(0.4),  size=15, color=TEXT_2)
+        box(sl, cx, cy+Inches(0.88), cw, Pt(1), fill=BORDER)
+        cy += Inches(0.98)
 
 
-# Slide 11 — Tiket UQA sudah terisi (s6: facts kiri, 2 gambar kanan berdampingan)
+# 11 — Tiket UQA (s6: facts kiri, 2 screenshot berdampingan kanan)
 def r_s6(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=36)
-    txt_w = Inches(4.5)
-    ry = Inches(1.9)
+    header(sl, d['kicker'], d['h2'], h2size=36)
+    TXT_W = Inches(4.4)
+    ry = BODY_Y
     for a, b in d['facts'][:3]:
-        txb(sl, a, PAD, ry, txt_w, Inches(0.42), size=19, bold=True, color=VIOLET_T)
-        ry += Inches(0.42)
-        txb(sl, b, PAD, ry, txt_w, Inches(0.55), size=16, color=TEXT_2)
-        ry += Inches(0.65)
-    # 2 gambar berdampingan di kanan
-    img_w = Inches(4.0)
+        tx(sl, a, PAD, ry, TXT_W, Inches(0.4), size=18, bold=True, color=VIOLET_T)
+        ry += Inches(0.4)
+        tx(sl, b, PAD, ry, TXT_W, Inches(0.52), size=15, color=TEXT_2)
+        ry += Inches(0.6)
+    # 2 screenshot portrait berdampingan
+    IMG_W = Inches(3.9)
     for i, img in enumerate(d['imgs'][:2]):
         path = os.path.join(base, img)
         if os.path.exists(path):
             with PILImage.open(path) as im: iw, ih = im.size
-            iw_px = img_w
-            ih_px = int(img_w * ih / iw)
-            x = Inches(5.3) + i * (img_w + Inches(0.3))
-            y = max(Inches(1.5), (H - ih_px) // 2)
-            sl.shapes.add_picture(path, x, y, iw_px, ih_px)
+            ih_px = int(IMG_W * ih / iw)
+            x = Inches(5.2) + i*(IMG_W + Inches(0.25))
+            y = BODY_Y + (BODY_H - ih_px)//2
+            sl.shapes.add_picture(path, x, y, IMG_W, ih_px)
 
 
-# Slide 12 — Tiket belum Done diingatkan (s7: gambar kiri, facts kanan)
+# 12 — Pengingat WA (s7: screenshot kiri, facts kanan)
 def r_s7(sl, d, base):
     add_bg(sl)
-    layout_img_facts(sl, d, base)
+    layout_img_text(sl, d, base)
 
 
-# Slide 13 — Laporan UQA (s8: 2 gambar atas, 3 kolom bawah)
+# 13 — Laporan UQA (s8: 2 screenshot atas, 3 kolom bawah)
 def r_s8(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=36)
-    # 2 gambar berdampingan
-    img_w = (W - 3*PAD) // 2
+    header(sl, d['kicker'], d['h2'], h2size=36)
+    IMG_W = (W - 3*PAD) // 2
+    img_bottom = BODY_Y
     for i, img in enumerate(d['imgs'][:2]):
         path = os.path.join(base, img)
         if os.path.exists(path):
             with PILImage.open(path) as im: iw, ih = im.size
-            ih_scaled = int(img_w * ih / iw)
-            sl.shapes.add_picture(path, PAD + i*(img_w+PAD), Inches(1.75), img_w, ih_scaled)
-    # 3 kolom teks di bawah
+            ih_px = int(IMG_W * ih / iw)
+            x = PAD + i*(IMG_W + PAD)
+            sl.shapes.add_picture(path, x, BODY_Y, IMG_W, ih_px)
+            img_bottom = max(img_bottom, BODY_Y + ih_px)
+    # 3 kolom teks
     cols = [
-        ('Filter', 'Start dan Finish Date QA, atau tanggal tiket dibuat, dengan opsi selain yang sudah Done.'),
-        ('Review', 'Edit atau hapus baris sebelum dikirim. Product Tester yang lebih dari satu tampil bersusun.'),
-        ('Kirim',  'File HTML berisi status, jumlah SIT dan UAT, serta defect. Nama file memuat rentang tanggalnya.'),
+        ('Filter', 'Start/Finish Date QA, atau tanggal tiket dibuat, opsi selain yang sudah Done.'),
+        ('Review', 'Edit atau hapus baris. Product Tester lebih dari satu tampil bersusun.'),
+        ('Kirim',  'File HTML berisi status, SIT, UAT, dan defect. Nama file memuat rentang tanggalnya.'),
     ]
-    col_w = (W - 2*PAD - 2*Inches(0.3)) // 3
-    cy = Inches(5.3)
+    COL_W = (W - 2*PAD - 2*Inches(0.25)) // 3
+    CY = img_bottom + Inches(0.2)
     for ci, (a, b) in enumerate(cols):
-        cx = PAD + ci*(col_w + Inches(0.3))
-        txb(sl, a, cx, cy, col_w, Inches(0.38), size=18, bold=True)
-        txb(sl, b, cx, cy+Inches(0.42), col_w, Inches(0.72), size=15, color=TEXT_2)
+        cx = PAD + ci*(COL_W + Inches(0.25))
+        tx(sl, a, cx, CY,              COL_W, Inches(0.38), size=17, bold=True)
+        tx(sl, b, cx, CY+Inches(0.4),  COL_W, Inches(0.72), size=14, color=TEXT_2)
 
 
-# Slide 14 — Lihat desain dan defect (s9: 2 gambar dengan caption, Alur B)
+# 14 — Desain dan defect (s9: 2 screenshot + caption, Alur B)
 def r_s9(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=36, kicker_color=BLUE_T)
-    img_w = (W - 3*PAD) // 2
+    header(sl, d['kicker'], d['h2'], kcolor=BLUE_T, h2size=36)
+    IMG_W = (W - 3*PAD) // 2
     captions = [
         ('Desain', 'Link frame Figma atau section. Kalau kuota API habis, gambar bisa diunggah.'),
-        ('Defect', 'Semua lampiran gambar tiket tampil. Gambar di deskripsi dipilih otomatis.'),
+        ('Defect', 'Semua lampiran tiket tampil. Gambar di deskripsi dipilih otomatis.'),
     ]
     for i, img in enumerate(d['imgs'][:2]):
         path = os.path.join(base, img)
         if os.path.exists(path):
             with PILImage.open(path) as im: iw, ih = im.size
-            ih_scaled = int(img_w * ih / iw)
-            x = PAD + i*(img_w+PAD)
-            sl.shapes.add_picture(path, x, Inches(1.75), img_w, ih_scaled)
+            ih_px = int(IMG_W * ih / iw)
+            x = PAD + i*(IMG_W + PAD)
+            sl.shapes.add_picture(path, x, BODY_Y, IMG_W, ih_px)
             cap_a, cap_b = captions[i]
-            cy = Inches(1.75) + ih_scaled + Inches(0.2)
-            txb(sl, cap_a, x, cy, img_w, Inches(0.38), size=17, bold=True)
-            txb(sl, cap_b, x, cy+Inches(0.4), img_w, Inches(0.42), size=15, color=TEXT_2)
+            cy = BODY_Y + ih_px + Inches(0.18)
+            tx(sl, cap_a, x, cy,              IMG_W, Inches(0.35), size=16, bold=True)
+            tx(sl, cap_b, x, cy+Inches(0.37), IMG_W, Inches(0.4),  size=14, color=TEXT_2)
 
 
-# Slide 15 — Perbedaan ditandai (s10: facts kiri, gambar besar kanan)
+# 15 — Perbedaan ditandai (s10: facts kiri, screenshot kanan)
 def r_s10(sl, d, base):
     add_bg(sl)
-    layout_facts_img(sl, d, base, kicker_color=BLUE_T, fact_color=BLUE_T)
+    layout_text_img(sl, d, base, kcolor=BLUE_T, fcolor=BLUE_T)
 
 
-# Slide 16 — Hasil analisis (s11: gambar penuh lebar, 3 kolom bawah)
+# 16 — Hasil analisis (s11: screenshot penuh lebar atas, 3 kolom bawah)
 def r_s11(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=36, kicker_color=BLUE_T)
+    header(sl, d['kicker'], d['h2'], kcolor=BLUE_T, h2size=36)
+    img_bottom = BODY_Y
     if d['imgs']:
         path = os.path.join(base, d['imgs'][0])
         if os.path.exists(path):
             with PILImage.open(path) as im: iw, ih = im.size
-            img_w = W - 2*PAD
-            ih_scaled = int(img_w * ih / iw)
-            sl.shapes.add_picture(path, PAD, Inches(1.75), img_w, ih_scaled)
+            IMG_W = W - 2*PAD
+            ih_px = int(IMG_W * ih / iw)
+            sl.shapes.add_picture(path, PAD, BODY_Y, IMG_W, ih_px)
+            img_bottom = BODY_Y + ih_px
     cols = [
-        ('Penilaian', 'Defect valid, sesuai desain, atau perlu dicek manual, disertai kesesuaian dengan isi tiket.'),
-        ('Tiap perbedaan', 'Punya area, isi di desain, isi aktual, dan tingkat. Arahkan kursor ke baris untuk menyorot kotaknya.'),
-        ('Tetap diverifikasi', 'Hasil dan posisi kotak dari AI bisa keliru, jadi QA memeriksanya dengan mata sebelum dipakai.'),
+        ('Penilaian',      'Defect valid, sesuai desain, atau perlu dicek manual, disertai kesesuaian tiket.'),
+        ('Tiap perbedaan', 'Punya area, isi desain, isi aktual, dan tingkat. Arahkan kursor untuk menyorot.'),
+        ('Tetap diverifikasi', 'Hasil AI bisa keliru, jadi QA memeriksanya dengan mata sebelum dipakai.'),
     ]
-    col_w = (W - 2*PAD - 2*Inches(0.3)) // 3
-    cy = Inches(5.1)
+    COL_W = (W - 2*PAD - 2*Inches(0.25)) // 3
+    CY = img_bottom + Inches(0.18)
     for ci, (a, b) in enumerate(cols):
-        cx = PAD + ci*(col_w + Inches(0.3))
-        txb(sl, a, cx, cy, col_w, Inches(0.38), size=18, bold=True, color=BLUE_T)
-        txb(sl, b, cx, cy+Inches(0.42), col_w, Inches(0.72), size=15, color=TEXT_2)
+        cx = PAD + ci*(COL_W + Inches(0.25))
+        tx(sl, a, cx, CY,              COL_W, Inches(0.35), size=17, bold=True, color=BLUE_T)
+        tx(sl, b, cx, CY+Inches(0.38), COL_W, Inches(0.7),  size=14, color=TEXT_2)
 
 
-# Slide 17 — Komentar ke Jira (s12: facts kiri, gambar kanan)
+# 17 — Komentar ke Jira (s12: facts kiri, screenshot kanan)
 def r_s12(sl, d, base):
     add_bg(sl)
-    layout_facts_img(sl, d, base, kicker_color=BLUE_T, fact_color=BLUE_T)
+    layout_text_img(sl, d, base, kcolor=BLUE_T, fcolor=BLUE_T)
 
 
-# Slide 18 — Yang sengaja tidak berjalan sendiri (s13)
+# 18 — Yang sengaja tidak berjalan sendiri (s13)
 def r_s13(sl, d, base):
     add_bg(sl)
-    header(sl, d['kicker'], d['h2'], h2_size=36)
+    header(sl, d['kicker'], d['h2'], h2size=36)
+    # screenshot dialog
     if d['imgs']:
-        h_img = img_add(sl, os.path.join(base, d['imgs'][0]),
-                        PAD, Inches(1.9), Inches(3.6))
-        txb(sl, 'Contoh dialog konfirmasi sebelum laporan terkirim.',
-            PAD, Inches(1.9)+h_img+Inches(0.15), Inches(3.6), Inches(0.4),
-            size=15, italic=True, color=MUTED)
-    rx = Inches(4.6); rw = W - rx - PAD
-    txb(sl, 'Selalu menunggu persetujuan kamu', rx, Inches(1.9), rw, Inches(0.42),
-        size=20, bold=True)
-    items = [
-        'Tiket UQA, Test Jira, dan halaman Confluence dibuat setelah tombol Buat ditekan.',
+        h_img = pic(sl, os.path.join(base, d['imgs'][0]), PAD, BODY_Y, Inches(3.6))
+        tx(sl, 'Contoh dialog konfirmasi sebelum laporan terkirim.',
+           PAD, BODY_Y + h_img + Inches(0.14), Inches(3.6), Inches(0.4),
+           size=14, italic=True, color=MUTED)
+    rx = Inches(4.55); rw = W - rx - PAD
+    ry = BODY_Y
+    tx(sl, 'Selalu menunggu persetujuan kamu', rx, ry, rw, Inches(0.4), size=19, bold=True)
+    ry += Inches(0.46)
+    for it in [
+        'Tiket UQA, Test Jira, dan Confluence dibuat setelah tombol Buat ditekan.',
         'Komentar dan lampiran ke Jira terkirim setelah dialog konfirmasi.',
-        'Gambar dikirim ke layanan AI setelah persetujuan dicentang dan dikonfirmasi.',
+        'Gambar dikirim ke AI setelah persetujuan dicentang dan dikonfirmasi.',
         'Laporan ke WhatsApp terkirim setelah dialog konfirmasi.',
-    ]
-    ry = Inches(2.4)
-    for it in items:
-        txb(sl, it, rx, ry, rw, Inches(0.38), size=17, color=TEXT_2)
-        ry += Inches(0.46)
-    txb(sl, 'Batas yang perlu diketahui', rx, ry+Inches(0.15), rw, Inches(0.42),
-        size=20, bold=True)
-    ry += Inches(0.6)
-    limits = [
-        'Bot WhatsApp harus berjalan saat pengingat jatuh tempo. Yang terlewat dikirim ketika bot hidup lagi.',
-        'WhatsApp memakai library tidak resmi, jadi sesi bisa terputus dan perlu scan QR ulang.',
-        'Seat Figma View atau Collab hanya punya sekitar 6 request API per bulan. Ada opsi upload gambar.',
-    ]
-    for it in limits:
-        txb(sl, it, rx, ry, rw, Inches(0.38), size=17, color=TEXT_2)
-        ry += Inches(0.46)
+    ]:
+        tx(sl, it, rx, ry, rw, Inches(0.36), size=16, color=TEXT_2)
+        ry += Inches(0.44)
+    ry += Inches(0.1)
+    tx(sl, 'Batas yang perlu diketahui', rx, ry, rw, Inches(0.4), size=19, bold=True)
+    ry += Inches(0.46)
+    for it in [
+        'Bot WhatsApp harus berjalan saat pengingat jatuh tempo.',
+        'WhatsApp memakai library tidak resmi, sesi bisa terputus dan perlu scan QR ulang.',
+        'Seat Figma View hanya ~6 request API per bulan. Ada opsi upload gambar.',
+    ]:
+        tx(sl, it, rx, ry, rw, Inches(0.36), size=16, color=TEXT_2)
+        ry += Inches(0.44)
 
 
-# Slide 19 — Closing (s14)
-def r_closing(sl, d, base):
+# 19 — Closing (s14)
+def r_s14(sl, d, base):
     add_bg(sl)
-    rect(sl, 0, 0, Inches(5.8), H, fill_rgb=PANEL)
-    txb(sl, 'Q-PULSE · QMDxKiro', PAD, Inches(1.5), Inches(5.0), Inches(0.35), size=20, color=MUTED)
-    txb(sl, d['h2'], PAD, Inches(1.95), Inches(5.3), Inches(1.6), size=32, bold=True)
-    li_all = re.findall(r'<li>(.*?)</li>', d['raw'], re.DOTALL)
-    items  = [strip(x) for x in li_all if strip(x)][:3]
-    txb(sl, 'Untuk menjalankannya', PAD, Inches(3.75), Inches(5.0), Inches(0.35),
-        size=19, bold=True)
+    box(sl, 0, 0, Inches(5.75), H, fill=PANEL)
+    tx(sl, 'Q-PULSE · QMDxKiro', PAD, Inches(1.5), Inches(5.0), Inches(0.35), size=19, color=MUTED)
+    tx(sl, d['h2'], PAD, Inches(1.95), Inches(5.2), Inches(1.65), size=30, bold=True)
+    li_all = [strip(x) for x in re.findall(r'<li>(.*?)</li>', d['raw'], re.DOTALL) if strip(x)]
+    tx(sl, 'Untuk menjalankannya', PAD, Inches(3.75), Inches(5.0), Inches(0.35), size=18, bold=True)
     ry2 = Inches(4.2)
-    for it in items:
-        rect(sl, PAD, ry2+Inches(0.15), Inches(0.03), Inches(0.3), fill_rgb=VIOLET_T)
-        txb(sl, it, PAD+Inches(0.2), ry2, Inches(5.0), Inches(0.5), size=17, color=TEXT_2)
+    for it in li_all[:3]:
+        box(sl, PAD, ry2+Inches(0.17), Inches(0.03), Inches(0.28), fill=VIOLET_T)
+        tx(sl, it, PAD+Inches(0.2), ry2, Inches(5.0), Inches(0.5), size=16, color=TEXT_2)
         ry2 += Inches(0.56)
-    rx = Inches(6.3); rw = Inches(6.7)
-    txb(sl, 'Usulan berikutnya', rx, Inches(1.4), rw, Inches(0.38),
-        size=22, bold=True, color=VIOLET_T)
-    sug = [strip(x) for x in re.findall(r'<li>(.*?)</li>', d['raw'], re.DOTALL) if strip(x)][:3]
+    # sisi kanan
+    rx = Inches(6.2); rw = Inches(6.8)
+    tx(sl, 'Usulan berikutnya', rx, Inches(1.4), rw, Inches(0.38), size=21, bold=True, color=VIOLET_T)
     rys = Inches(1.9)
-    for s in sug:
-        txb(sl, s, rx, rys, rw, Inches(0.52), size=18, color=TEXT)
+    for s in li_all[:3]:
+        tx(sl, s, rx, rys, rw, Inches(0.52), size=17, color=TEXT)
         rys += Inches(0.68)
     end = d['end'] or 'Sebelum aplikasi dipindah ke server, tanyakan ke tim keamanan.'
-    txb(sl, end, rx, Inches(4.5), rw, Inches(0.75), size=17, color=TEXT_2)
+    tx(sl, end, rx, Inches(4.5), rw, Inches(0.75), size=16, color=TEXT_2)
 
 
 # ── Dispatcher ────────────────────────────────────────────────────────────
 DISPATCH = {
-    's1'    : r_title,
-    's2'    : r_latar,
-    'sq'    : r_qcdsm,
-    's3'    : r_lanes,
-    'slogin': r_login,
-    'sfrd'  : r_frd,
+    's1'    : r_s1,
+    's2'    : r_s2,
+    'sq'    : r_sq,
+    's3'    : r_s3,
+    'slogin': r_slogin,
+    'sfrd'  : r_sfrd,
     's4'    : r_s4,
     's5'    : r_s5,
     'sauto' : r_sauto,
@@ -688,7 +668,7 @@ DISPATCH = {
     's11'   : r_s11,
     's12'   : r_s12,
     's13'   : r_s13,
-    's14'   : r_closing,
+    's14'   : r_s14,
 }
 
 
@@ -710,17 +690,15 @@ def build(html='index.html', out='Q-PULSE.pptx'):
         if renderer:
             renderer(sl, d, base)
         else:
-            # fallback
             add_bg(sl)
-            header(sl, d['kicker'], d['h2'], h2_size=36)
+            header(sl, d['kicker'], d['h2'])
             if d['imgs']:
-                img_centered(sl, base, d['imgs'][0],
-                             Inches(1.85), W-2*PAD, H-Inches(2.1))
+                pic_fit(sl, os.path.join(base, d['imgs'][0]),
+                        PAD, BODY_Y, W-2*PAD, BODY_H)
 
-        # slide number
-        txb(sl, f'{i+1} / {len(secs)}',
-            W-Inches(1.5), H-Inches(0.4), Inches(1.4), Inches(0.35),
-            size=14, color=MUTED, align=PP_ALIGN.RIGHT)
+        tx(sl, f'{i+1} / {len(secs)}',
+           W-Inches(1.5), H-Inches(0.4), Inches(1.4), Inches(0.35),
+           size=13, color=MUTED, align=PP_ALIGN.RIGHT)
         print(f'  {i+1:02}: [{cls:10}] {d["h2"][:55]}')
 
     prs.save(out)
