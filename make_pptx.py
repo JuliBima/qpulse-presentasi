@@ -332,18 +332,20 @@ def r_slogin(sl, d, base):
          'Sesi aktif 8 jam',
          'Token di memori server, bukan browser atau file. Dicabut saat logout.'),
     ]
+    # tinggi kotak diperbesar agar teks tidak terpotong
+    BOX_H = Inches(1.3)
     ry = Inches(1.85)
     for a, as_, b, bs in pairs:
         # kotak kiri
-        box(sl, PAD, ry, Inches(4.1), Inches(1.05), fill=SURFACE, line=VIOLET)
+        box(sl, PAD, ry, Inches(4.1), BOX_H, fill=SURFACE, line=VIOLET)
         tx(sl, a,  PAD+Inches(0.15), ry+Inches(0.1),  Inches(3.8), Inches(0.4), size=18, bold=True, color=VIOLET_T)
-        tx(sl, as_, PAD+Inches(0.15), ry+Inches(0.57), Inches(3.8), Inches(0.4), size=14, color=TEXT_2)
-        tx(sl, '→', Inches(4.4), ry+Inches(0.32), Inches(0.4), Inches(0.4), size=22, color=VIOLET_T, align=PP_ALIGN.CENTER)
+        tx(sl, as_, PAD+Inches(0.15), ry+Inches(0.55), Inches(3.8), Inches(0.68), size=14, color=TEXT_2)
+        tx(sl, '→', Inches(4.4), ry+Inches(0.42), Inches(0.4), Inches(0.4), size=22, color=VIOLET_T, align=PP_ALIGN.CENTER)
         # kotak kanan
-        box(sl, Inches(4.95), ry, Inches(4.6), Inches(1.05), fill=SURFACE, line=BORDER)
+        box(sl, Inches(4.95), ry, Inches(4.6), BOX_H, fill=SURFACE, line=BORDER)
         tx(sl, b,  Inches(5.1), ry+Inches(0.1),  Inches(4.3), Inches(0.4), size=18, bold=True)
-        tx(sl, bs, Inches(5.1), ry+Inches(0.57), Inches(4.3), Inches(0.4), size=14, color=TEXT_2)
-        ry += Inches(1.25)
+        tx(sl, bs, Inches(5.1), ry+Inches(0.55), Inches(4.3), Inches(0.68), size=14, color=TEXT_2)
+        ry += BOX_H + Inches(0.2)
 
     # baris bawah hijau
     box(sl, PAD, ry, Inches(9.7), Inches(0.75), fill=RGBColor(0x0d,0x1a,0x0d), line=GREEN)
@@ -403,13 +405,65 @@ def r_sfrd(sl, d, base):
 # 07 — Requirement masuk, skenario keluar (s4: facts kiri, screenshot kanan)
 def r_s4(sl, d, base):
     add_bg(sl)
-    layout_text_img(sl, d, base)
+    # custom render untuk s4 agar tidak overlap
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.2), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.65), W-2*PAD, Inches(0.95), size=36, bold=True)
+
+    IMG_W = Inches(7.0)
+    TXT_W = W - 3*PAD - IMG_W
+    # teks - hanya 3 facts untuk s4
+    ry = BODY_Y
+    for a, b in d['facts'][:3]:
+        tx(sl, a, PAD, ry, TXT_W, Inches(0.4), size=18, bold=True, color=VIOLET_T)
+        ry += Inches(0.42)
+        # tinggi dinamis untuk deskripsi yang panjang
+        lines = len(b) // 70 + 1
+        h = max(Inches(0.5), Inches(0.28 * lines))
+        tx(sl, b, PAD, ry, TXT_W, h, size=15, color=TEXT_2)
+        ry += h + Inches(0.18)
+
+    # gambar
+    if d['imgs']:
+        path = os.path.join(base, d['imgs'][0])
+        if os.path.exists(path):
+            with PILImage.open(path) as im: iw, ih = im.size
+            max_h = BODY_H
+            scale = min(IMG_W / iw, max_h / ih)
+            fw = int(iw * scale); fh = int(ih * scale)
+            gy = BODY_Y + (max_h - fh) // 2
+            sl.shapes.add_picture(path, W - fw - PAD, gy, fw, fh)
 
 
 # 08 — Kamu yang memutuskan (s5: screenshot kiri, facts kanan)
 def r_s5(sl, d, base):
     add_bg(sl)
-    layout_img_text(sl, d, base)
+    if d['kicker']:
+        tx(sl, d['kicker'], PAD, Inches(0.2), W-2*PAD, Inches(0.38), size=19, color=VIOLET_T)
+    tx(sl, d['h2'], PAD, Inches(0.65), W-2*PAD, Inches(0.95), size=36, bold=True)
+
+    IMG_W = Inches(7.0)
+    TXT_X = PAD + IMG_W + PAD
+    TXT_W = W - TXT_X - PAD
+
+    if d['imgs']:
+        path = os.path.join(base, d['imgs'][0])
+        if os.path.exists(path):
+            with PILImage.open(path) as im: iw, ih = im.size
+            max_h = BODY_H
+            scale = min(IMG_W / iw, max_h / ih)
+            fw = int(iw * scale); fh = int(ih * scale)
+            gy = BODY_Y + (max_h - fh) // 2
+            sl.shapes.add_picture(path, PAD, gy, fw, fh)
+
+    ry = BODY_Y
+    for a, b in d['facts'][:3]:
+        tx(sl, a, TXT_X, ry, TXT_W, Inches(0.4), size=18, bold=True, color=VIOLET_T)
+        ry += Inches(0.42)
+        lines = len(b) // 60 + 1
+        h = max(Inches(0.5), Inches(0.28 * lines))
+        tx(sl, b, TXT_X, ry, TXT_W, h, size=15, color=TEXT_2)
+        ry += h + Inches(0.18)
 
 
 # 09 — Jira + Confluence sekali klik (sauto: facts kiri, 2 screenshot kanan vertikal)
