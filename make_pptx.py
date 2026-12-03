@@ -81,8 +81,8 @@ def parse(sec):
     }
 
 
-def add_slide_title_content(prs, title, kicker='', imgs=[], facts=[], base=''):
-    """Layout standar: title di atas, bullet points di kiri, gambar di kanan (opsional)."""
+def add_slide_title_content(prs, title, kicker='', imgs=[], facts=[], base='', img_left=False, two_imgs_vertical=False, two_imgs_side=False):
+    """Layout fleksibel: title di atas, facts dan gambar posisi bisa disesuaikan."""
     layout = prs.slide_layouts[5]  # blank
     slide = prs.slides.add_slide(layout)
     
@@ -116,43 +116,106 @@ def add_slide_title_content(prs, title, kicker='', imgs=[], facts=[], base=''):
     content_y = y
     content_h = H - content_y - Inches(0.3)
     
-    # Jika ada gambar, bagi dua: facts kiri, gambar kanan
-    if imgs:
+    # Layout variants
+    if two_imgs_vertical and len(imgs) >= 2:
+        # 2 gambar bertumpuk vertikal di kanan, facts di kiri
         facts_w = Inches(5.5)
         img_x = Inches(6.3)
         img_w = W - img_x - Inches(0.5)
-    else:
-        facts_w = W - Inches(1)
-        img_x = None
-    
-    # Facts (bullet points)
-    if facts:
-        tb = slide.shapes.add_textbox(Inches(0.5), content_y, facts_w, content_h)
-        tf = tb.text_frame
-        tf.word_wrap = True
-        tf.vertical_anchor = MSO_ANCHOR.TOP
         
-        for i, (a, b) in enumerate(facts):
-            if i > 0:
-                tf.add_paragraph()
-            p = tf.paragraphs[-1] if i > 0 else tf.paragraphs[0]
-            p.text = f"• {a}"
-            p.font.size = Pt(18)
-            p.font.bold = True
-            p.font.color.rgb = VIOLET_T
-            p.space_before = Pt(8) if i > 0 else Pt(0)
-            p.space_after = Pt(4)
+        # Facts
+        if facts:
+            tb = slide.shapes.add_textbox(Inches(0.5), content_y, facts_w, content_h)
+            tf = tb.text_frame
+            tf.word_wrap = True
+            tf.vertical_anchor = MSO_ANCHOR.TOP
             
-            if b:
-                p2 = tf.add_paragraph()
-                p2.text = b
-                p2.font.size = Pt(15)
-                p2.font.color.rgb = TEXT_2
-                p2.level = 1
-                p2.space_after = Pt(12)
+            for i, (a, b) in enumerate(facts):
+                if i > 0:
+                    tf.add_paragraph()
+                p = tf.paragraphs[-1] if i > 0 else tf.paragraphs[0]
+                p.text = f"• {a}"
+                p.font.size = Pt(16)
+                p.font.bold = True
+                p.font.color.rgb = VIOLET_T
+                p.space_before = Pt(8) if i > 0 else Pt(0)
+                p.space_after = Pt(3)
+                
+                if b:
+                    p2 = tf.add_paragraph()
+                    p2.text = b
+                    p2.font.size = Pt(14)
+                    p2.font.color.rgb = TEXT_2
+                    p2.level = 1
+                    p2.space_after = Pt(10)
+        
+        # 2 images stacked
+        img_y = content_y
+        max_h_each = (content_h - Inches(0.2)) / 2
+        for img in imgs[:2]:
+            path = os.path.join(base, img)
+            if os.path.exists(path):
+                with PILImage.open(path) as im:
+                    iw, ih = im.size
+                scale = min(img_w / iw, max_h_each / ih)
+                fw = int(iw * scale)
+                fh = int(ih * scale)
+                slide.shapes.add_picture(path, img_x, img_y, fw, fh)
+                img_y += fh + Inches(0.2)
     
-    # Images
-    if imgs and img_x:
+    elif two_imgs_side and len(imgs) >= 2:
+        # 2 gambar berdampingan (portrait) di kanan, facts di kiri
+        facts_w = Inches(4.5)
+        img_start_x = Inches(5.3)
+        img_w_each = Inches(3.8)
+        
+        # Facts
+        if facts:
+            tb = slide.shapes.add_textbox(Inches(0.5), content_y, facts_w, content_h)
+            tf = tb.text_frame
+            tf.word_wrap = True
+            tf.vertical_anchor = MSO_ANCHOR.TOP
+            
+            for i, (a, b) in enumerate(facts):
+                if i > 0:
+                    tf.add_paragraph()
+                p = tf.paragraphs[-1] if i > 0 else tf.paragraphs[0]
+                p.text = f"• {a}"
+                p.font.size = Pt(17)
+                p.font.bold = True
+                p.font.color.rgb = VIOLET_T
+                p.space_before = Pt(8) if i > 0 else Pt(0)
+                p.space_after = Pt(4)
+                
+                if b:
+                    p2 = tf.add_paragraph()
+                    p2.text = b
+                    p2.font.size = Pt(14)
+                    p2.font.color.rgb = TEXT_2
+                    p2.level = 1
+                    p2.space_after = Pt(10)
+        
+        # 2 images side by side
+        img_x = img_start_x
+        for img in imgs[:2]:
+            path = os.path.join(base, img)
+            if os.path.exists(path):
+                with PILImage.open(path) as im:
+                    iw, ih = im.size
+                scale = min(img_w_each / iw, content_h / ih)
+                fw = int(iw * scale)
+                fh = int(ih * scale)
+                img_y = content_y + (content_h - fh) // 2
+                slide.shapes.add_picture(path, img_x, img_y, fw, fh)
+                img_x += img_w_each + Inches(0.2)
+    
+    elif img_left and imgs:
+        # Gambar di kiri, facts di kanan
+        img_w = Inches(6.5)
+        facts_x = Inches(7.3)
+        facts_w = W - facts_x - Inches(0.5)
+        
+        # Image
         path = os.path.join(base, imgs[0])
         if os.path.exists(path):
             with PILImage.open(path) as im:
@@ -161,7 +224,81 @@ def add_slide_title_content(prs, title, kicker='', imgs=[], facts=[], base=''):
             fw = int(iw * scale)
             fh = int(ih * scale)
             img_y = content_y + (content_h - fh) // 2
-            slide.shapes.add_picture(path, img_x, img_y, fw, fh)
+            slide.shapes.add_picture(path, Inches(0.5), img_y, fw, fh)
+        
+        # Facts
+        if facts:
+            tb = slide.shapes.add_textbox(facts_x, content_y, facts_w, content_h)
+            tf = tb.text_frame
+            tf.word_wrap = True
+            tf.vertical_anchor = MSO_ANCHOR.TOP
+            
+            for i, (a, b) in enumerate(facts):
+                if i > 0:
+                    tf.add_paragraph()
+                p = tf.paragraphs[-1] if i > 0 else tf.paragraphs[0]
+                p.text = f"• {a}"
+                p.font.size = Pt(17)
+                p.font.bold = True
+                p.font.color.rgb = VIOLET_T
+                p.space_before = Pt(8) if i > 0 else Pt(0)
+                p.space_after = Pt(4)
+                
+                if b:
+                    p2 = tf.add_paragraph()
+                    p2.text = b
+                    p2.font.size = Pt(14)
+                    p2.font.color.rgb = TEXT_2
+                    p2.level = 1
+                    p2.space_after = Pt(10)
+    
+    else:
+        # Default: facts kiri, gambar kanan (1 gambar saja)
+        if imgs:
+            facts_w = Inches(5.5)
+            img_x = Inches(6.3)
+            img_w = W - img_x - Inches(0.5)
+        else:
+            facts_w = W - Inches(1)
+            img_x = None
+        
+        # Facts
+        if facts:
+            tb = slide.shapes.add_textbox(Inches(0.5), content_y, facts_w, content_h)
+            tf = tb.text_frame
+            tf.word_wrap = True
+            tf.vertical_anchor = MSO_ANCHOR.TOP
+            
+            for i, (a, b) in enumerate(facts):
+                if i > 0:
+                    tf.add_paragraph()
+                p = tf.paragraphs[-1] if i > 0 else tf.paragraphs[0]
+                p.text = f"• {a}"
+                p.font.size = Pt(18)
+                p.font.bold = True
+                p.font.color.rgb = VIOLET_T
+                p.space_before = Pt(8) if i > 0 else Pt(0)
+                p.space_after = Pt(4)
+                
+                if b:
+                    p2 = tf.add_paragraph()
+                    p2.text = b
+                    p2.font.size = Pt(15)
+                    p2.font.color.rgb = TEXT_2
+                    p2.level = 1
+                    p2.space_after = Pt(12)
+        
+        # Image
+        if imgs and img_x:
+            path = os.path.join(base, imgs[0])
+            if os.path.exists(path):
+                with PILImage.open(path) as im:
+                    iw, ih = im.size
+                scale = min(img_w / iw, content_h / ih)
+                fw = int(iw * scale)
+                fh = int(ih * scale)
+                img_y = content_y + (content_h - fh) // 2
+                slide.shapes.add_picture(path, img_x, img_y, fw, fh)
     
     return slide
 
@@ -352,6 +489,82 @@ def add_slide_qcdsm(prs, title, kicker, qcdsm_rows):
         p_sol.font.color.rgb = TEXT
         
         y += Inches(0.98)
+    
+    return slide
+
+
+def add_slide_login(prs, title, kicker, facts, imgs=[], base=''):
+    """Slide login dengan facts di kiri dan 2 portrait screenshots di kanan."""
+    layout = prs.slide_layouts[5]
+    slide = prs.slides.add_slide(layout)
+    
+    fill = slide.background.fill
+    fill.solid()
+    fill.fore_color.rgb = INK
+    
+    # Title
+    y = Inches(0.3)
+    if kicker:
+        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.4))
+        p = tb.text_frame.paragraphs[0]
+        p.text = kicker
+        p.font.size = Pt(20)
+        p.font.color.rgb = VIOLET_T
+        y += Inches(0.45)
+    
+    tb2 = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.8))
+    tf2 = tb2.text_frame
+    tf2.word_wrap = True
+    p2 = tf2.paragraphs[0]
+    p2.text = title
+    p2.font.size = Pt(36)
+    p2.font.bold = True
+    p2.font.color.rgb = TEXT
+    
+    content_y = Inches(1.65)
+    content_h = H - content_y - Inches(0.3)
+    
+    # Facts kiri
+    facts_w = Inches(9.5)
+    tb3 = slide.shapes.add_textbox(Inches(0.5), content_y, facts_w, content_h)
+    tf3 = tb3.text_frame
+    tf3.word_wrap = True
+    tf3.vertical_anchor = MSO_ANCHOR.TOP
+    
+    for i, (a, b) in enumerate(facts[:4]):
+        if i > 0:
+            tf3.add_paragraph()
+        p = tf3.paragraphs[-1] if i > 0 else tf3.paragraphs[0]
+        p.text = f"• {a}"
+        p.font.size = Pt(18)
+        p.font.bold = True
+        p.font.color.rgb = VIOLET_T
+        p.space_before = Pt(10) if i > 0 else Pt(0)
+        p.space_after = Pt(4)
+        
+        if b:
+            p2 = tf3.add_paragraph()
+            p2.text = b
+            p2.font.size = Pt(15)
+            p2.font.color.rgb = TEXT_2
+            p2.level = 1
+            p2.space_after = Pt(14)
+    
+    # 2 portrait images kanan (login-pass, login-token)
+    img_w = Inches(2.8)
+    img_x = Inches(10.3)
+    img_y = content_y
+    for img in imgs[:2]:
+        path = os.path.join(base, img)
+        if os.path.exists(path):
+            with PILImage.open(path) as im:
+                iw, ih = im.size
+            max_h = (content_h - Inches(0.3)) / 2
+            scale = min(img_w / iw, max_h / ih)
+            fw = int(iw * scale)
+            fh = int(ih * scale)
+            slide.shapes.add_picture(path, img_x, img_y, fw, fh)
+            img_y += fh + Inches(0.3)
     
     return slide
 
@@ -549,6 +762,10 @@ def build_simple(html='index.html', out='Q-PULSE.pptx'):
             # Lanes
             add_slide_lanes(prs, d['h2'], d['kicker'], d['lanes'])
         
+        elif cls == 'slogin':
+            # Login dengan 2 portrait screenshots
+            add_slide_login(prs, d['h2'], d['kicker'], d['facts'], d['imgs'], base)
+        
         elif cls == 's14':
             # Closing
             # Parse facts kiri dan ol kanan
@@ -576,8 +793,28 @@ def build_simple(html='index.html', out='Q-PULSE.pptx'):
             
             add_slide_closing(prs, d['h2'], left_facts, right_ol, end_note)
         
+        elif cls == 's5':
+            # s5: screenshot kiri, facts kanan
+            add_slide_title_content(prs, d['h2'], d['kicker'], d['imgs'], d['facts'], base, img_left=True)
+        
+        elif cls == 'sauto':
+            # s9: facts kiri, 2 screenshot vertikal kanan
+            add_slide_title_content(prs, d['h2'], d['kicker'], d['imgs'], d['facts'], base, two_imgs_vertical=True)
+        
+        elif cls == 's6':
+            # s11: facts kiri, 2 portrait screenshot kanan (jira-atas, jira-bawah)
+            add_slide_title_content(prs, d['h2'], d['kicker'], d['imgs'], d['facts'], base, two_imgs_side=True)
+        
+        elif cls == 's8':
+            # s13: facts kiri, 2 landscape screenshot kanan (report-ui, report-html)
+            add_slide_title_content(prs, d['h2'], d['kicker'], d['imgs'], d['facts'], base, two_imgs_vertical=True)
+        
+        elif cls == 's9':
+            # s14: facts kiri, 2 landscape screenshot kanan (compare-figma, compare-jira)
+            add_slide_title_content(prs, d['h2'], d['kicker'], d['imgs'], d['facts'], base, two_imgs_vertical=True)
+        
         else:
-            # Default: title + content
+            # Default: title + content (facts kiri, 1 gambar kanan)
             add_slide_title_content(prs, d['h2'], d['kicker'], d['imgs'], d['facts'], base)
     
     prs.save(out)
