@@ -588,6 +588,180 @@ def add_slide_login(prs, title, kicker, facts, imgs=[], base=''):
     return slide
 
 
+def add_slide_img_top_cols_bottom(prs, title, kicker, imgs, cols, base=''):
+    """Slide dengan gambar landscape di atas, 3 kolom text di bawah (s8, s11, s16)."""
+    layout = prs.slide_layouts[5]
+    slide = prs.slides.add_slide(layout)
+    
+    fill = slide.background.fill
+    fill.solid()
+    fill.fore_color.rgb = INK
+    
+    # Title
+    y = Inches(0.25)
+    if kicker:
+        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.35))
+        tf = tb.text_frame
+        tf.word_wrap = True
+        p = tf.paragraphs[0]
+        p.text = kicker
+        p.font.size = Pt(16)
+        # Cek kicker untuk warna (Alur B pakai blue)
+        if 'Alur B' in kicker:
+            p.font.color.rgb = BLUE_T
+        else:
+            p.font.color.rgb = VIOLET_T
+        y += Inches(0.4)
+    
+    tb2 = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.9))
+    tf2 = tb2.text_frame
+    tf2.word_wrap = True
+    p2 = tf2.paragraphs[0]
+    p2.text = title
+    p2.font.size = Pt(26)
+    p2.font.bold = True
+    p2.font.color.rgb = TEXT
+    
+    img_y = Inches(1.65)
+    
+    # Images (1 atau 2 landscape horizontal)
+    if len(imgs) >= 2:
+        # 2 gambar berdampingan (s8: report-ui, report-html)
+        img_w_each = (W - Inches(1.3)) / 2
+        img_x = Inches(0.5)
+        for img in imgs[:2]:
+            path = os.path.join(base, img)
+            if os.path.exists(path):
+                with PILImage.open(path) as im:
+                    iw, ih = im.size
+                max_h = Inches(2.5)
+                scale = min(img_w_each / iw, max_h / ih)
+                fw = int(iw * scale)
+                fh = int(ih * scale)
+                slide.shapes.add_picture(path, img_x, img_y, fw, fh)
+                img_x += img_w_each + Inches(0.3)
+        col_y = img_y + Inches(2.7)
+    else:
+        # 1 gambar landscape penuh lebar (s11: compare-result)
+        path = os.path.join(base, imgs[0])
+        if os.path.exists(path):
+            with PILImage.open(path) as im:
+                iw, ih = im.size
+            img_w = W - Inches(1)
+            max_h = Inches(2.0)
+            scale = min(img_w / iw, max_h / ih)
+            fw = int(iw * scale)
+            fh = int(ih * scale)
+            slide.shapes.add_picture(path, Inches(0.5), img_y, fw, fh)
+        col_y = img_y + Inches(2.2)
+    
+    # 3 Columns di bawah
+    col_w = (W - Inches(1.3)) / 3
+    col_x = Inches(0.5)
+    for i, (title_col, text_col) in enumerate(cols[:3]):
+        tb_col = slide.shapes.add_textbox(col_x, col_y, col_w-Inches(0.1), Inches(1.8))
+        tf_col = tb_col.text_frame
+        tf_col.word_wrap = True
+        tf_col.vertical_anchor = MSO_ANCHOR.TOP
+        
+        p_title = tf_col.paragraphs[0]
+        p_title.text = title_col
+        p_title.font.size = Pt(15)
+        p_title.font.bold = True
+        # Alur B pakai blue
+        if kicker and 'Alur B' in kicker:
+            p_title.font.color.rgb = BLUE_T
+        else:
+            p_title.font.color.rgb = VIOLET_T
+        p_title.space_after = Pt(4)
+        
+        p_text = tf_col.add_paragraph()
+        p_text.text = text_col
+        p_text.font.size = Pt(13)
+        p_text.font.color.rgb = TEXT_2
+        
+        col_x += col_w + Inches(0.15)
+    
+    return slide
+
+
+def add_slide_two_imgs_with_captions(prs, title, kicker, imgs, captions, base=''):
+    """Slide dengan 2 gambar berdampingan + caption di bawah masing2 (s9, s14)."""
+    layout = prs.slide_layouts[5]
+    slide = prs.slides.add_slide(layout)
+    
+    fill = slide.background.fill
+    fill.solid()
+    fill.fore_color.rgb = INK
+    
+    # Title
+    y = Inches(0.25)
+    if kicker:
+        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.35))
+        tf = tb.text_frame
+        tf.word_wrap = True
+        p = tf.paragraphs[0]
+        p.text = kicker
+        p.font.size = Pt(16)
+        if 'Alur B' in kicker:
+            p.font.color.rgb = BLUE_T
+        else:
+            p.font.color.rgb = VIOLET_T
+        y += Inches(0.4)
+    
+    tb2 = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.9))
+    tf2 = tb2.text_frame
+    tf2.word_wrap = True
+    p2 = tf2.paragraphs[0]
+    p2.text = title
+    p2.font.size = Pt(26)
+    p2.font.bold = True
+    p2.font.color.rgb = TEXT
+    
+    content_y = Inches(1.65)
+    
+    # 2 gambar berdampingan
+    img_w_each = (W - Inches(1.3)) / 2
+    img_x = Inches(0.5)
+    
+    for i, img in enumerate(imgs[:2]):
+        path = os.path.join(base, img)
+        if os.path.exists(path):
+            with PILImage.open(path) as im:
+                iw, ih = im.size
+            max_h = Inches(2.8)
+            scale = min(img_w_each / iw, max_h / ih)
+            fw = int(iw * scale)
+            fh = int(ih * scale)
+            slide.shapes.add_picture(path, img_x, content_y, fw, fh)
+            
+            # Caption di bawah gambar
+            if i < len(captions):
+                cap_title, cap_text = captions[i]
+                cap_y = content_y + fh + Inches(0.15)
+                
+                tb_cap = slide.shapes.add_textbox(img_x, cap_y, img_w_each-Inches(0.1), Inches(1.2))
+                tf_cap = tb_cap.text_frame
+                tf_cap.word_wrap = True
+                tf_cap.vertical_anchor = MSO_ANCHOR.TOP
+                
+                p_cap_title = tf_cap.paragraphs[0]
+                p_cap_title.text = cap_title
+                p_cap_title.font.size = Pt(14)
+                p_cap_title.font.bold = True
+                p_cap_title.font.color.rgb = TEXT
+                p_cap_title.space_after = Pt(3)
+                
+                p_cap_text = tf_cap.add_paragraph()
+                p_cap_text.text = cap_text
+                p_cap_text.font.size = Pt(12)
+                p_cap_text.font.color.rgb = TEXT_2
+        
+        img_x += img_w_each + Inches(0.3)
+    
+    return slide
+
+
 def add_slide_lanes(prs, title, kicker, lanes):
     """Slide dengan 2 lanes (Alur A dan Alur B)."""
     layout = prs.slide_layouts[5]
@@ -853,12 +1027,30 @@ def build_simple(html='index.html', out='Q-PULSE.pptx'):
             add_slide_title_content(prs, d['h2'], d['kicker'], d['imgs'], d['facts'], base, two_imgs_side=True)
         
         elif cls == 's8':
-            # s13: facts kiri, 2 landscape screenshot kanan (report-ui, report-html)
-            add_slide_title_content(prs, d['h2'], d['kicker'], d['imgs'], d['facts'], base, two_imgs_vertical=True)
+            # s13: Laporan UQA - 2 gambar atas, 3 kolom bawah
+            cols_data = [
+                ('Filter', 'Start dan Finish Date QA, atau tanggal tiket dibuat, dengan opsi selain yang sudah Done.'),
+                ('Review', 'Edit atau hapus baris sebelum dikirim. Product Tester yang lebih dari satu tampil bersusun.'),
+                ('Kirim', 'File HTML berisi status, jumlah SIT dan UAT, serta defect. Nama file memuat rentang tanggalnya.'),
+            ]
+            add_slide_img_top_cols_bottom(prs, d['h2'], d['kicker'], d['imgs'], cols_data, base)
         
         elif cls == 's9':
-            # s14: facts kiri, 2 landscape screenshot kanan (compare-figma, compare-jira)
-            add_slide_title_content(prs, d['h2'], d['kicker'], d['imgs'], d['facts'], base, two_imgs_vertical=True)
+            # s14: Lihat dulu desain dan gambar defect - 2 gambar dengan caption
+            captions = [
+                ('Desain', 'Link frame Figma atau section berisi beberapa layar. Kalau kuota API Figma habis, gambar bisa diunggah atau ditempel.'),
+                ('Defect', 'Semua lampiran gambar tiket tampil. Gambar yang ada di deskripsi dipilih otomatis. Tombol Bandingkan aktif setelah keduanya dipilih.'),
+            ]
+            add_slide_two_imgs_with_captions(prs, d['h2'], d['kicker'], d['imgs'], captions, base)
+        
+        elif cls == 's11':
+            # s16: Hasil analisis - 1 gambar atas landscape, 3 kolom bawah
+            cols_data = [
+                ('Penilaian', 'Defect valid, sesuai desain, atau perlu dicek manual, disertai kesesuaian dengan isi tiket.'),
+                ('Tiap perbedaan', 'Punya area, isi di desain, isi aktual, dan tingkat. Arahkan kursor ke baris untuk menyorot kotaknya di gambar.'),
+                ('Tetap diverifikasi', 'Hasil dan posisi kotak dari AI bisa keliru, jadi QA memeriksanya dengan mata sebelum dipakai.'),
+            ]
+            add_slide_img_top_cols_bottom(prs, d['h2'], d['kicker'], d['imgs'], cols_data, base)
         
         else:
             # Default: title + content (facts kiri, 1 gambar kanan)
