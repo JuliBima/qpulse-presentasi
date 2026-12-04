@@ -91,67 +91,71 @@ def add_slide_title_content(prs, title, kicker='', imgs=[], facts=[], base='', i
     fill.solid()
     fill.fore_color.rgb = INK
     
-    # Title area
-    y = Inches(0.3)
+    # Title area - ukuran font dikurangi untuk cegah overflow
+    y = Inches(0.25)
     if kicker:
-        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.4))
-        p = tb.text_frame.paragraphs[0]
-        p.text = kicker
-        p.font.size = Pt(20)
-        p.font.color.rgb = VIOLET_T
-        y += Inches(0.45)
-    
-    if title:
-        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.8))
+        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.35))
         tf = tb.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
+        p.text = kicker
+        p.font.size = Pt(16)  # dikurangi dari 20
+        p.font.color.rgb = VIOLET_T
+        y += Inches(0.4)
+    
+    if title:
+        title_h = Inches(1.0)  # lebih besar untuk word wrap
+        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), title_h)
+        tf = tb.text_frame
+        tf.word_wrap = True
+        tf.vertical_anchor = MSO_ANCHOR.TOP
+        p = tf.paragraphs[0]
         p.text = title
-        p.font.size = Pt(36)
+        p.font.size = Pt(28)  # dikurangi dari 36
         p.font.bold = True
         p.font.color.rgb = TEXT
-        y += Inches(0.9)
+        y += title_h
     
     # Content area
-    content_y = y
-    content_h = H - content_y - Inches(0.3)
+    content_y = y + Inches(0.05)
+    content_h = H - content_y - Inches(0.25)
     
     # Layout variants
     if two_imgs_vertical and len(imgs) >= 2:
         # 2 gambar bertumpuk vertikal di kanan, facts di kiri
-        facts_w = Inches(5.5)
-        img_x = Inches(6.3)
-        img_w = W - img_x - Inches(0.5)
+        facts_w = Inches(5.8)
+        img_x = Inches(6.5)
+        img_w = W - img_x - Inches(0.4)
         
-        # Facts
+        # Facts - font lebih kecil
         if facts:
             tb = slide.shapes.add_textbox(Inches(0.5), content_y, facts_w, content_h)
             tf = tb.text_frame
             tf.word_wrap = True
             tf.vertical_anchor = MSO_ANCHOR.TOP
             
-            for i, (a, b) in enumerate(facts):
+            for i, (a, b) in enumerate(facts[:6]):  # max 6 items
                 if i > 0:
                     tf.add_paragraph()
                 p = tf.paragraphs[-1] if i > 0 else tf.paragraphs[0]
                 p.text = f"• {a}"
-                p.font.size = Pt(16)
+                p.font.size = Pt(14)  # dikurangi dari 16
                 p.font.bold = True
                 p.font.color.rgb = VIOLET_T
-                p.space_before = Pt(8) if i > 0 else Pt(0)
-                p.space_after = Pt(3)
+                p.space_before = Pt(6) if i > 0 else Pt(0)
+                p.space_after = Pt(2)
                 
                 if b:
                     p2 = tf.add_paragraph()
                     p2.text = b
-                    p2.font.size = Pt(14)
+                    p2.font.size = Pt(12)  # dikurangi dari 14
                     p2.font.color.rgb = TEXT_2
                     p2.level = 1
-                    p2.space_after = Pt(10)
+                    p2.space_after = Pt(8)
         
         # 2 images stacked
         img_y = content_y
-        max_h_each = (content_h - Inches(0.2)) / 2
+        max_h_each = (content_h - Inches(0.25)) / 2
         for img in imgs[:2]:
             path = os.path.join(base, img)
             if os.path.exists(path):
@@ -161,13 +165,13 @@ def add_slide_title_content(prs, title, kicker='', imgs=[], facts=[], base='', i
                 fw = int(iw * scale)
                 fh = int(ih * scale)
                 slide.shapes.add_picture(path, img_x, img_y, fw, fh)
-                img_y += fh + Inches(0.2)
+                img_y += fh + Inches(0.25)
     
     elif two_imgs_side and len(imgs) >= 2:
         # 2 gambar berdampingan (portrait) di kanan, facts di kiri
-        facts_w = Inches(4.5)
-        img_start_x = Inches(5.3)
-        img_w_each = Inches(3.8)
+        facts_w = Inches(4.8)
+        img_start_x = Inches(5.5)
+        img_w_each = Inches(3.6)
         
         # Facts
         if facts:
@@ -176,24 +180,24 @@ def add_slide_title_content(prs, title, kicker='', imgs=[], facts=[], base='', i
             tf.word_wrap = True
             tf.vertical_anchor = MSO_ANCHOR.TOP
             
-            for i, (a, b) in enumerate(facts):
+            for i, (a, b) in enumerate(facts[:4]):  # max 4 untuk portrait layout
                 if i > 0:
                     tf.add_paragraph()
                 p = tf.paragraphs[-1] if i > 0 else tf.paragraphs[0]
                 p.text = f"• {a}"
-                p.font.size = Pt(17)
+                p.font.size = Pt(15)
                 p.font.bold = True
                 p.font.color.rgb = VIOLET_T
-                p.space_before = Pt(8) if i > 0 else Pt(0)
-                p.space_after = Pt(4)
+                p.space_before = Pt(6) if i > 0 else Pt(0)
+                p.space_after = Pt(3)
                 
                 if b:
                     p2 = tf.add_paragraph()
                     p2.text = b
-                    p2.font.size = Pt(14)
+                    p2.font.size = Pt(12)
                     p2.font.color.rgb = TEXT_2
                     p2.level = 1
-                    p2.space_after = Pt(10)
+                    p2.space_after = Pt(8)
         
         # 2 images side by side
         img_x = img_start_x
@@ -207,13 +211,13 @@ def add_slide_title_content(prs, title, kicker='', imgs=[], facts=[], base='', i
                 fh = int(ih * scale)
                 img_y = content_y + (content_h - fh) // 2
                 slide.shapes.add_picture(path, img_x, img_y, fw, fh)
-                img_x += img_w_each + Inches(0.2)
+                img_x += img_w_each + Inches(0.25)
     
     elif img_left and imgs:
         # Gambar di kiri, facts di kanan
-        img_w = Inches(6.5)
-        facts_x = Inches(7.3)
-        facts_w = W - facts_x - Inches(0.5)
+        img_w = Inches(6.2)
+        facts_x = Inches(6.9)
+        facts_w = W - facts_x - Inches(0.4)
         
         # Image
         path = os.path.join(base, imgs[0])
@@ -233,31 +237,31 @@ def add_slide_title_content(prs, title, kicker='', imgs=[], facts=[], base='', i
             tf.word_wrap = True
             tf.vertical_anchor = MSO_ANCHOR.TOP
             
-            for i, (a, b) in enumerate(facts):
+            for i, (a, b) in enumerate(facts[:5]):  # max 5
                 if i > 0:
                     tf.add_paragraph()
                 p = tf.paragraphs[-1] if i > 0 else tf.paragraphs[0]
                 p.text = f"• {a}"
-                p.font.size = Pt(17)
+                p.font.size = Pt(15)
                 p.font.bold = True
                 p.font.color.rgb = VIOLET_T
-                p.space_before = Pt(8) if i > 0 else Pt(0)
-                p.space_after = Pt(4)
+                p.space_before = Pt(6) if i > 0 else Pt(0)
+                p.space_after = Pt(3)
                 
                 if b:
                     p2 = tf.add_paragraph()
                     p2.text = b
-                    p2.font.size = Pt(14)
+                    p2.font.size = Pt(12)
                     p2.font.color.rgb = TEXT_2
                     p2.level = 1
-                    p2.space_after = Pt(10)
+                    p2.space_after = Pt(8)
     
     else:
         # Default: facts kiri, gambar kanan (1 gambar saja)
         if imgs:
-            facts_w = Inches(5.5)
-            img_x = Inches(6.3)
-            img_w = W - img_x - Inches(0.5)
+            facts_w = Inches(5.8)
+            img_x = Inches(6.5)
+            img_w = W - img_x - Inches(0.4)
         else:
             facts_w = W - Inches(1)
             img_x = None
@@ -269,24 +273,24 @@ def add_slide_title_content(prs, title, kicker='', imgs=[], facts=[], base='', i
             tf.word_wrap = True
             tf.vertical_anchor = MSO_ANCHOR.TOP
             
-            for i, (a, b) in enumerate(facts):
+            for i, (a, b) in enumerate(facts[:6]):  # max 6 items
                 if i > 0:
                     tf.add_paragraph()
                 p = tf.paragraphs[-1] if i > 0 else tf.paragraphs[0]
                 p.text = f"• {a}"
-                p.font.size = Pt(18)
+                p.font.size = Pt(15)  # dikurangi dari 18
                 p.font.bold = True
                 p.font.color.rgb = VIOLET_T
-                p.space_before = Pt(8) if i > 0 else Pt(0)
-                p.space_after = Pt(4)
+                p.space_before = Pt(6) if i > 0 else Pt(0)
+                p.space_after = Pt(3)
                 
                 if b:
                     p2 = tf.add_paragraph()
                     p2.text = b
-                    p2.font.size = Pt(15)
+                    p2.font.size = Pt(12)  # dikurangi dari 15
                     p2.font.color.rgb = TEXT_2
                     p2.level = 1
-                    p2.space_after = Pt(12)
+                    p2.space_after = Pt(8)
         
         # Image
         if imgs and img_x:
@@ -313,45 +317,45 @@ def add_slide_cover(prs, title, lead, imgs=[], base=''):
     fill.fore_color.rgb = INK
     
     # Panel kanan
-    panel = slide.shapes.add_shape(
-        1,  # rectangle
-        W - Inches(6.5), 0, Inches(6.5), H
-    )
+    panel = slide.shapes.add_shape(1, W - Inches(6.2), 0, Inches(6.2), H)
     panel.fill.solid()
     panel.fill.fore_color.rgb = PANEL
     panel.line.fill.background()
     
     # Title
-    tb = slide.shapes.add_textbox(Inches(0.5), Inches(1.5), Inches(6), Inches(2))
+    tb = slide.shapes.add_textbox(Inches(0.5), Inches(1.2), Inches(6.5), Inches(2.0))
     tf = tb.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
     p.text = title
-    p.font.size = Pt(80)
+    p.font.size = Pt(72)
     p.font.bold = True
     p.font.color.rgb = VIOLET_T
     
     # Lead
     if lead:
-        tb2 = slide.shapes.add_textbox(Inches(0.5), Inches(3.8), Inches(5.5), Inches(1.5))
+        tb2 = slide.shapes.add_textbox(Inches(0.5), Inches(3.5), Inches(6.0), Inches(1.8))
         tf2 = tb2.text_frame
         tf2.word_wrap = True
         p2 = tf2.paragraphs[0]
         p2.text = lead
-        p2.font.size = Pt(20)
+        p2.font.size = Pt(16)
         p2.font.color.rgb = TEXT
     
-    # Images
+    # 2 Images di panel kanan
+    img_w = Inches(5.3)
+    img_x = W - img_w - Inches(0.4)
     for i, img in enumerate(imgs[:2]):
         path = os.path.join(base, img)
         if os.path.exists(path):
             with PILImage.open(path) as im:
                 iw, ih = im.size
-            w = Inches(5)
-            h = int(w * ih / iw)
-            x = W - w - Inches(0.3)
-            y = Inches(0.5 + i * 3.6)
-            slide.shapes.add_picture(path, x, y, w, h)
+            max_h = Inches(3.1)
+            scale = min(img_w / iw, max_h / ih)
+            fw = int(iw * scale)
+            fh = int(ih * scale)
+            y = Inches(0.3 + i * 3.5)
+            slide.shapes.add_picture(path, img_x, y, fw, fh)
     
     return slide
 
@@ -373,48 +377,51 @@ def add_slide_two_column(prs, title, kicker, left_items, right_items):
     
     # Title di panel kiri
     if kicker:
-        tb = slide.shapes.add_textbox(Inches(0.5), Inches(2), Inches(4), Inches(0.4))
-        p = tb.text_frame.paragraphs[0]
+        tb = slide.shapes.add_textbox(Inches(0.5), Inches(1.8), Inches(4), Inches(0.35))
+        tf = tb.text_frame
+        tf.word_wrap = True
+        p = tf.paragraphs[0]
         p.text = kicker
-        p.font.size = Pt(20)
+        p.font.size = Pt(16)
         p.font.color.rgb = VIOLET_T
     
-    tb2 = slide.shapes.add_textbox(Inches(0.5), Inches(2.5), Inches(4), Inches(2.5))
+    tb2 = slide.shapes.add_textbox(Inches(0.5), Inches(2.2), Inches(4), Inches(2.8))
     tf = tb2.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
     p.text = title
-    p.font.size = Pt(36)
+    p.font.size = Pt(28)
     p.font.bold = True
     p.font.color.rgb = TEXT
     
     # Konten kanan (numbered list)
-    tb3 = slide.shapes.add_textbox(Inches(5.3), Inches(1), W-Inches(5.8), H-Inches(2))
+    tb3 = slide.shapes.add_textbox(Inches(5.3), Inches(0.8), W-Inches(5.8), H-Inches(1.6))
     tf3 = tb3.text_frame
     tf3.word_wrap = True
+    tf3.vertical_anchor = MSO_ANCHOR.TOP
     
-    for i, (num, title_item, desc) in enumerate(right_items):
+    for i, (num, title_item, desc) in enumerate(right_items[:4]):
         if i > 0:
             tf3.add_paragraph()
         p = tf3.paragraphs[-1] if i > 0 else tf3.paragraphs[0]
         p.text = num
-        p.font.size = Pt(32)
+        p.font.size = Pt(26)
         p.font.bold = True
         p.font.color.rgb = VIOLET_T
-        p.space_before = Pt(16) if i > 0 else Pt(0)
+        p.space_before = Pt(12) if i > 0 else Pt(0)
         
         p2 = tf3.add_paragraph()
         p2.text = title_item
-        p2.font.size = Pt(22)
+        p2.font.size = Pt(18)
         p2.font.bold = True
         p2.font.color.rgb = TEXT
-        p2.space_after = Pt(4)
+        p2.space_after = Pt(3)
         
         p3 = tf3.add_paragraph()
         p3.text = desc
-        p3.font.size = Pt(16)
+        p3.font.size = Pt(14)
         p3.font.color.rgb = TEXT_2
-        p3.space_after = Pt(12)
+        p3.space_after = Pt(10)
     
     return slide
 
@@ -429,66 +436,76 @@ def add_slide_qcdsm(prs, title, kicker, qcdsm_rows):
     fill.fore_color.rgb = INK
     
     # Title
-    y = Inches(0.3)
+    y = Inches(0.25)
     if kicker:
-        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.4))
-        p = tb.text_frame.paragraphs[0]
+        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.35))
+        tf = tb.text_frame
+        tf.word_wrap = True
+        p = tf.paragraphs[0]
         p.text = kicker
-        p.font.size = Pt(20)
+        p.font.size = Pt(16)
         p.font.color.rgb = VIOLET_T
-        y += Inches(0.45)
+        y += Inches(0.4)
     
-    tb2 = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.7))
-    p2 = tb2.text_frame.paragraphs[0]
+    tb2 = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.9))
+    tf2 = tb2.text_frame
+    tf2.word_wrap = True
+    p2 = tf2.paragraphs[0]
     p2.text = title
-    p2.font.size = Pt(32)
+    p2.font.size = Pt(26)
     p2.font.bold = True
     p2.font.color.rgb = TEXT
-    y += Inches(0.85)
+    y += Inches(1.0)
     
-    # QCDSM rows
+    # QCDSM rows - ukuran dikurangi
+    row_h = Inches(1.0)
     for ltr, cat, prob, sol in qcdsm_rows[:5]:
         # Letter box
-        box = slide.shapes.add_shape(1, Inches(0.5), y, Inches(0.6), Inches(0.9))
+        box = slide.shapes.add_shape(1, Inches(0.5), y, Inches(0.55), row_h-Inches(0.05))
         box.fill.solid()
         box.fill.fore_color.rgb = PANEL
         box.line.fill.background()
         
-        tb_ltr = slide.shapes.add_textbox(Inches(0.5), y, Inches(0.6), Inches(0.9))
-        p_ltr = tb_ltr.text_frame.paragraphs[0]
+        tb_ltr = slide.shapes.add_textbox(Inches(0.5), y, Inches(0.55), row_h-Inches(0.05))
+        tf_ltr = tb_ltr.text_frame
+        tf_ltr.vertical_anchor = MSO_ANCHOR.MIDDLE
+        p_ltr = tf_ltr.paragraphs[0]
         p_ltr.text = ltr
-        p_ltr.font.size = Pt(36)
+        p_ltr.font.size = Pt(28)
         p_ltr.font.bold = True
         p_ltr.font.color.rgb = VIOLET_T
         p_ltr.alignment = PP_ALIGN.CENTER
         
         # Category
-        tb_cat = slide.shapes.add_textbox(Inches(1.3), y, Inches(2.5), Inches(0.3))
-        p_cat = tb_cat.text_frame.paragraphs[0]
+        tb_cat = slide.shapes.add_textbox(Inches(1.2), y+Inches(0.05), Inches(2.5), Inches(0.25))
+        tf_cat = tb_cat.text_frame
+        tf_cat.word_wrap = True
+        p_cat = tf_cat.paragraphs[0]
         p_cat.text = cat.upper()
-        p_cat.font.size = Pt(13)
+        p_cat.font.size = Pt(11)
         p_cat.font.color.rgb = MUTED
         
         # Problem
-        tb_prob = slide.shapes.add_textbox(Inches(1.3), y+Inches(0.35), Inches(2.5), Inches(0.5))
+        tb_prob = slide.shapes.add_textbox(Inches(1.2), y+Inches(0.32), Inches(2.5), Inches(0.6))
         tf_prob = tb_prob.text_frame
         tf_prob.word_wrap = True
         p_prob = tf_prob.paragraphs[0]
         p_prob.text = prob
-        p_prob.font.size = Pt(17)
+        p_prob.font.size = Pt(14)
         p_prob.font.bold = True
         p_prob.font.color.rgb = TEXT
         
         # Solution
-        tb_sol = slide.shapes.add_textbox(Inches(4.2), y+Inches(0.15), Inches(8.6), Inches(0.7))
+        tb_sol = slide.shapes.add_textbox(Inches(4.0), y+Inches(0.12), Inches(8.9), Inches(0.8))
         tf_sol = tb_sol.text_frame
         tf_sol.word_wrap = True
+        tf_sol.vertical_anchor = MSO_ANCHOR.TOP
         p_sol = tf_sol.paragraphs[0]
         p_sol.text = sol
-        p_sol.font.size = Pt(17)
+        p_sol.font.size = Pt(14)
         p_sol.font.color.rgb = TEXT
         
-        y += Inches(0.98)
+        y += row_h
     
     return slide
 
@@ -503,29 +520,31 @@ def add_slide_login(prs, title, kicker, facts, imgs=[], base=''):
     fill.fore_color.rgb = INK
     
     # Title
-    y = Inches(0.3)
+    y = Inches(0.25)
     if kicker:
-        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.4))
-        p = tb.text_frame.paragraphs[0]
+        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.35))
+        tf = tb.text_frame
+        tf.word_wrap = True
+        p = tf.paragraphs[0]
         p.text = kicker
-        p.font.size = Pt(20)
+        p.font.size = Pt(16)
         p.font.color.rgb = VIOLET_T
-        y += Inches(0.45)
+        y += Inches(0.4)
     
-    tb2 = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.8))
+    tb2 = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.9))
     tf2 = tb2.text_frame
     tf2.word_wrap = True
     p2 = tf2.paragraphs[0]
     p2.text = title
-    p2.font.size = Pt(36)
+    p2.font.size = Pt(28)
     p2.font.bold = True
     p2.font.color.rgb = TEXT
     
     content_y = Inches(1.65)
-    content_h = H - content_y - Inches(0.3)
+    content_h = H - content_y - Inches(0.25)
     
     # Facts kiri
-    facts_w = Inches(9.5)
+    facts_w = Inches(9.8)
     tb3 = slide.shapes.add_textbox(Inches(0.5), content_y, facts_w, content_h)
     tf3 = tb3.text_frame
     tf3.word_wrap = True
@@ -536,31 +555,31 @@ def add_slide_login(prs, title, kicker, facts, imgs=[], base=''):
             tf3.add_paragraph()
         p = tf3.paragraphs[-1] if i > 0 else tf3.paragraphs[0]
         p.text = f"• {a}"
-        p.font.size = Pt(18)
+        p.font.size = Pt(15)
         p.font.bold = True
         p.font.color.rgb = VIOLET_T
-        p.space_before = Pt(10) if i > 0 else Pt(0)
-        p.space_after = Pt(4)
+        p.space_before = Pt(8) if i > 0 else Pt(0)
+        p.space_after = Pt(3)
         
         if b:
             p2 = tf3.add_paragraph()
             p2.text = b
-            p2.font.size = Pt(15)
+            p2.font.size = Pt(12)
             p2.font.color.rgb = TEXT_2
             p2.level = 1
-            p2.space_after = Pt(14)
+            p2.space_after = Pt(10)
     
     # 2 portrait images kanan (login-pass, login-token)
-    img_w = Inches(2.8)
-    img_x = Inches(10.3)
+    img_w = Inches(2.6)
+    img_x = Inches(10.5)
     img_y = content_y
+    max_h_each = (content_h - Inches(0.3)) / 2
     for img in imgs[:2]:
         path = os.path.join(base, img)
         if os.path.exists(path):
             with PILImage.open(path) as im:
                 iw, ih = im.size
-            max_h = (content_h - Inches(0.3)) / 2
-            scale = min(img_w / iw, max_h / ih)
+            scale = min(img_w / iw, max_h_each / ih)
             fw = int(iw * scale)
             fh = int(ih * scale)
             slide.shapes.add_picture(path, img_x, img_y, fw, fh)
@@ -579,72 +598,94 @@ def add_slide_lanes(prs, title, kicker, lanes):
     fill.fore_color.rgb = INK
     
     # Title
-    y = Inches(0.3)
+    y = Inches(0.25)
     if kicker:
-        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.4))
-        p = tb.text_frame.paragraphs[0]
+        tb = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.35))
+        tf = tb.text_frame
+        tf.word_wrap = True
+        p = tf.paragraphs[0]
         p.text = kicker
-        p.font.size = Pt(20)
+        p.font.size = Pt(16)
         p.font.color.rgb = VIOLET_T
-        y += Inches(0.45)
+        y += Inches(0.4)
     
-    tb2 = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.7))
-    p2 = tb2.text_frame.paragraphs[0]
+    tb2 = slide.shapes.add_textbox(Inches(0.5), y, W-Inches(1), Inches(0.8))
+    tf2 = tb2.text_frame
+    tf2.word_wrap = True
+    p2 = tf2.paragraphs[0]
     p2.text = title
-    p2.font.size = Pt(34)
+    p2.font.size = Pt(28)
     p2.font.bold = True
     p2.font.color.rgb = TEXT
     
     # Lanes
-    lane_y = [Inches(1.6), Inches(4.4)]
+    lane_y = [Inches(1.6), Inches(4.3)]
     colors = [VIOLET_T, BLUE_T]
+    NODE_W = Inches(2.3)
+    NODE_H = Inches(1.1)
+    NODE_GAP = Inches(2.45)
     
     for i, lane in enumerate(lanes[:2]):
         y = lane_y[i]
         color = colors[i]
         
-        # Lane name
-        tb_name = slide.shapes.add_textbox(Inches(0.5), y, Inches(2), Inches(0.4))
-        p_name = tb_name.text_frame.paragraphs[0]
+        # Lane name + sub
+        tb_name = slide.shapes.add_textbox(Inches(0.5), y, Inches(2.1), Inches(0.38))
+        tf_name = tb_name.text_frame
+        tf_name.word_wrap = True
+        p_name = tf_name.paragraphs[0]
         p_name.text = lane['name']
-        p_name.font.size = Pt(24)
+        p_name.font.size = Pt(20)
         p_name.font.bold = True
         p_name.font.color.rgb = color
         
-        # Lane subtitle
-        tb_sub = slide.shapes.add_textbox(Inches(0.5), y+Inches(0.42), Inches(2), Inches(0.3))
-        p_sub = tb_sub.text_frame.paragraphs[0]
+        tb_sub = slide.shapes.add_textbox(Inches(0.5), y+Inches(0.4), Inches(2.1), Inches(0.3))
+        tf_sub = tb_sub.text_frame
+        tf_sub.word_wrap = True
+        p_sub = tf_sub.paragraphs[0]
         p_sub.text = lane['sub']
-        p_sub.font.size = Pt(14)
+        p_sub.font.size = Pt(12)
         p_sub.font.color.rgb = TEXT_2
         
         # Items (horizontal boxes)
         x = Inches(2.8)
-        for a, b in lane['items'][:4]:
-            box = slide.shapes.add_shape(1, x, y, Inches(2.3), Inches(1.1))
-            box.fill.solid()
-            box.fill.fore_color.rgb = SURFACE
-            box.line.color.rgb = color
-            box.line.width = Pt(1.5)
+        for j, (a, b) in enumerate(lane['items'][:4]):
+            # Box
+            shp = slide.shapes.add_shape(1, x, y, NODE_W, NODE_H)
+            shp.fill.solid()
+            shp.fill.fore_color.rgb = SURFACE
+            shp.line.color.rgb = color
+            shp.line.width = Pt(1.5)
             
-            tb_a = slide.shapes.add_textbox(x+Inches(0.1), y+Inches(0.08), Inches(2.1), Inches(0.35))
+            # Judul item
+            tb_a = slide.shapes.add_textbox(x+Inches(0.1), y+Inches(0.07), NODE_W-Inches(0.2), Inches(0.33))
             tf_a = tb_a.text_frame
             tf_a.word_wrap = True
             p_a = tf_a.paragraphs[0]
             p_a.text = a
-            p_a.font.size = Pt(15)
+            p_a.font.size = Pt(13)
             p_a.font.bold = True
             p_a.font.color.rgb = color
             
-            tb_b = slide.shapes.add_textbox(x+Inches(0.1), y+Inches(0.48), Inches(2.1), Inches(0.55))
+            # Deskripsi item
+            tb_b = slide.shapes.add_textbox(x+Inches(0.1), y+Inches(0.44), NODE_W-Inches(0.2), Inches(0.6))
             tf_b = tb_b.text_frame
             tf_b.word_wrap = True
             p_b = tf_b.paragraphs[0]
             p_b.text = b
-            p_b.font.size = Pt(12)
+            p_b.font.size = Pt(10)
             p_b.font.color.rgb = TEXT_2
             
-            x += Inches(2.5)
+            # Panah
+            if j < len(lane['items']) - 1:
+                tx_arr = slide.shapes.add_textbox(x+NODE_W, y+Inches(0.35), Inches(0.15), Inches(0.35))
+                p_arr = tx_arr.text_frame.paragraphs[0]
+                p_arr.text = '→'
+                p_arr.font.size = Pt(14)
+                p_arr.font.color.rgb = color
+                p_arr.alignment = PP_ALIGN.CENTER
+            
+            x += NODE_GAP
     
     return slide
 
@@ -664,45 +705,51 @@ def add_slide_closing(prs, title, left_facts, right_ol, end_note):
     panel.fill.fore_color.rgb = PANEL
     panel.line.fill.background()
     
-    # Title kiri
-    tb = slide.shapes.add_textbox(Inches(0.5), Inches(1.5), Inches(4.5), Inches(1.5))
+    # Brand + Title kiri
+    tb0 = slide.shapes.add_textbox(Inches(0.5), Inches(1.2), Inches(4.5), Inches(0.3))
+    p0 = tb0.text_frame.paragraphs[0]
+    p0.text = "Q-PULSE · QMDxKiro"
+    p0.font.size = Pt(16)
+    p0.font.color.rgb = MUTED
+    
+    tb = slide.shapes.add_textbox(Inches(0.5), Inches(1.6), Inches(4.5), Inches(2.0))
     tf = tb.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
     p.text = title
-    p.font.size = Pt(28)
+    p.font.size = Pt(24)
     p.font.bold = True
     p.font.color.rgb = TEXT
     
     # Left facts
-    tb2 = slide.shapes.add_textbox(Inches(0.5), Inches(3.2), Inches(4.5), Inches(3.5))
+    tb2 = slide.shapes.add_textbox(Inches(0.5), Inches(3.8), Inches(4.5), Inches(3.2))
     tf2 = tb2.text_frame
     tf2.word_wrap = True
     
     p_h = tf2.paragraphs[0]
     p_h.text = "Untuk menjalankannya"
-    p_h.font.size = Pt(18)
+    p_h.font.size = Pt(16)
     p_h.font.bold = True
     p_h.font.color.rgb = TEXT
-    p_h.space_after = Pt(10)
+    p_h.space_after = Pt(8)
     
     for fact in left_facts[:3]:
         p_f = tf2.add_paragraph()
         p_f.text = f"• {fact}"
-        p_f.font.size = Pt(15)
+        p_f.font.size = Pt(13)
         p_f.font.color.rgb = TEXT_2
-        p_f.space_after = Pt(8)
+        p_f.space_after = Pt(6)
     
     # Right side
-    tb3 = slide.shapes.add_textbox(Inches(6), Inches(1.4), Inches(6.8), Inches(0.4))
+    tb3 = slide.shapes.add_textbox(Inches(6), Inches(1.2), Inches(6.8), Inches(0.35))
     p3 = tb3.text_frame.paragraphs[0]
     p3.text = "Usulan berikutnya"
-    p3.font.size = Pt(21)
+    p3.font.size = Pt(18)
     p3.font.bold = True
     p3.font.color.rgb = VIOLET_T
     
     # Numbered list
-    tb4 = slide.shapes.add_textbox(Inches(6), Inches(1.95), Inches(6.8), Inches(2.5))
+    tb4 = slide.shapes.add_textbox(Inches(6), Inches(1.65), Inches(6.8), Inches(2.5))
     tf4 = tb4.text_frame
     tf4.word_wrap = True
     
@@ -711,18 +758,18 @@ def add_slide_closing(prs, title, left_facts, right_ol, end_note):
             tf4.add_paragraph()
         p = tf4.paragraphs[-1] if i > 1 else tf4.paragraphs[0]
         p.text = f"{i}. {item}"
-        p.font.size = Pt(17)
+        p.font.size = Pt(15)
         p.font.color.rgb = TEXT
-        p.space_after = Pt(12)
+        p.space_after = Pt(10)
     
     # End note
     if end_note:
-        tb5 = slide.shapes.add_textbox(Inches(6), Inches(4.8), Inches(6.8), Inches(1.2))
+        tb5 = slide.shapes.add_textbox(Inches(6), Inches(4.5), Inches(6.8), Inches(1.5))
         tf5 = tb5.text_frame
         tf5.word_wrap = True
         p5 = tf5.paragraphs[0]
         p5.text = end_note
-        p5.font.size = Pt(15)
+        p5.font.size = Pt(13)
         p5.font.color.rgb = TEXT_2
     
     return slide
