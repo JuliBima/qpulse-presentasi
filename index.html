@@ -256,6 +256,43 @@ dialog .close { margin-top: 14px; }
 }
 @media print { .btn-dl-ppt { display: none; } }
 
+/* ── Music player ── */
+.music-wrap {
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 10px; border-left: 1px solid var(--line);
+  flex-shrink: 0;
+}
+#btn-music {
+  height: 44px; width: 44px; padding: 0;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: #e9e3ff;
+  font-size: 20px; display: grid; place-items: center;
+  flex-shrink: 0;
+}
+#btn-music:hover { background: #19163a; border-color: var(--violet); }
+#btn-music:active { transform: translateY(1px); }
+#btn-music.playing { border-color: var(--violet); background: rgba(139,92,246,.18); }
+.music-vol {
+  -webkit-appearance: none; appearance: none;
+  width: 72px; height: 4px; border-radius: 2px;
+  background: var(--line); outline: none; cursor: pointer; flex-shrink: 0;
+}
+.music-vol::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--violet-t); cursor: pointer;
+}
+.music-vol::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--violet-t); border: none; cursor: pointer;
+}
+.music-label {
+  font-size: 13px; color: var(--muted); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 140px;
+}
+@media (max-width: 720px) { .music-label { display: none; } .music-vol { width: 50px; } }
+@media print { .music-wrap { display: none; } }
+
 @media (max-width: 720px) {
   .ui .ctitle, #btn-notes, #btn-full { display: none; }
   .btn { padding: 0 12px; }
@@ -647,7 +684,16 @@ dialog .close { margin-top: 14px; }
     <a href="Q-PULSE.pdf" download class="btn btn-dl-ppt" title="Download sebagai PDF">⬇ PDF</a>
     <button class="btn" id="btn-full" type="button">Layar penuh</button>
   </nav>
+  <div class="music-wrap">
+    <button class="btn" id="btn-music" type="button" title="Putar / Jeda musik (M)" aria-label="Putar musik">▶</button>
+    <input class="music-vol" id="music-vol" type="range" min="0" max="1" step="0.05" value="0.5" aria-label="Volume musik" title="Volume">
+    <span class="music-label" id="music-label">♪ Biar AI yang Ribet</span>
+  </div>
 </footer>
+
+<audio id="bg-music" loop preload="auto">
+  <source src="lagu/QPULSE_Song_Biar AI yang Ribet.mp3" type="audio/mpeg">
+</audio>
 
 <dialog id="overview" aria-labelledby="ov-title">
   <h2 id="ov-title">Daftar slide</h2>
@@ -779,6 +825,47 @@ dialog .close { margin-top: 14px; }
   const start = parseInt(location.hash.slice(1), 10);
   fit();
   go(start >= 1 && start <= N ? start - 1 : 0, 0);
+
+  // ── Music player ──
+  const audio = document.getElementById('bg-music');
+  const btnMusic = document.getElementById('btn-music');
+  const volSlider = document.getElementById('music-vol');
+
+  audio.volume = parseFloat(volSlider.value);
+
+  function setPlaying(on) {
+    btnMusic.textContent = on ? '⏸' : '▶';
+    btnMusic.setAttribute('aria-label', on ? 'Jeda musik' : 'Putar musik');
+    btnMusic.classList.toggle('playing', on);
+  }
+
+  btnMusic.addEventListener('click', () => {
+    if (audio.paused) {
+      audio.play().then(() => setPlaying(true)).catch(() => {});
+    } else {
+      audio.pause();
+      setPlaying(false);
+    }
+  });
+
+  audio.addEventListener('play', () => setPlaying(true));
+  audio.addEventListener('pause', () => setPlaying(false));
+  audio.addEventListener('ended', () => setPlaying(false));
+
+  volSlider.addEventListener('input', () => {
+    audio.volume = parseFloat(volSlider.value);
+    if (audio.volume > 0 && audio.paused) {
+      audio.play().then(() => setPlaying(true)).catch(() => {});
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || overview.open) return;
+    if ((e.key === 'm' || e.key === 'M') && !e.target.closest('input, textarea')) {
+      btnMusic.click();
+      e.preventDefault();
+    }
+  }, true); // capture phase agar tidak bentrok dengan handler navigasi
 })();
 </script>
 </body>
